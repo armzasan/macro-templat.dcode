@@ -23,10 +23,10 @@
     "note": ""
   },
   "_announcement": {
-    "enabled": true,
+    "enabled": false,
     "title": "ปิด ใบเรียง GIn  และ  macro stock",
     "message": "จะอัพเดทในส่วนของ product  sq ให้ ขออภัยในความไม่สะดวก",
-    "updatedAt": "15/12/2569 17:17"
+    "updatedAt": "15/12/2569 17:19"
   },
   "_extraModules": []
 }
