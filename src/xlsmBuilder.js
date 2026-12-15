@@ -1,0 +1,211 @@
+import JSZip from 'jszip';
+
+function buildButtonsVml(buttons) {
+  const shapes = buttons
+    .map(
+      (b, idx) => ` <v:shape id="_x0000_s${1025 + idx}" type="#_x0000_t201" style="position:absolute;margin-left:0;margin-top:0;width:115pt;height:28pt;z-index:${idx + 1}" o:button="t" fillcolor="buttonFace [67]" strokecolor="windowText [64]" o:insetmode="auto">
+  <v:fill color2="buttonFace [67]" o:detectmouseclick="t"/>
+  <o:lock v:ext="edit" rotation="t"/>
+  <v:textbox style="mso-direction-alt:auto" o:singleclick="f">
+   <div style="text-align:center"><font face="Tahoma" size="200" color="#000000"><b>${b.caption}</b></font></div>
+  </v:textbox>
+  <x:ClientData ObjectType="Button">
+   <x:Anchor>${b.c1}, 4, ${b.r1}, 2, ${b.c2}, 0, ${b.r2}, 16</x:Anchor>
+   <x:PrintObject>False</x:PrintObject>
+   <x:AutoFill>False</x:AutoFill>
+   <x:FmlaMacro>${b.macro}</x:FmlaMacro>
+   <x:TextHAlign>Center</x:TextHAlign>
+   <x:TextVAlign>Center</x:TextVAlign>
+  </x:ClientData>
+ </v:shape>`,
+    )
+    .join('\n');
+
+  return `<xml xmlns:v="urn:schemas-microsoft-com:vml"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel">
+ <o:shapelayout v:ext="edit">
+  <o:idmap v:ext="edit" data="1"/>
+ </o:shapelayout>
+ <v:shapetype id="_x0000_t201" coordsize="21600,21600" o:spt="201" path="m,l,21600r21600,l21600,xe">
+  <v:stroke joinstyle="miter"/>
+  <v:path shadowok="f" o:extrusionok="f" strokeok="f" fillok="f" o:connecttype="rect"/>
+  <o:lock v:ext="edit" shapetype="t"/>
+ </v:shapetype>
+${shapes}
+</xml>`;
+}
+
+export async function packageAsXlsm(
+  xlsxBuffer,
+  vbaProjectBuffer,
+  { panaSheetIndex = 2, sheetIndex = null, buttonColNum = 14, buttons = null } = {},
+) {
+  const zip = await JSZip.loadAsync(xlsxBuffer);
+  const targetSheetIndex = sheetIndex ?? panaSheetIndex;
+  const col0 = Math.max(0, buttonColNum - 1);
+  const buttonDefs = buttons || [
+    { caption: 'พิมพ์ฟอร์ม (A4)', macro: 'PrintPana', c1: col0, r1: 4, c2: col0 + 2, r2: 5 },
+    { caption: 'ล้างยอดกรอกมือ', macro: 'ClearPayments', c1: col0, r1: 6, c2: col0 + 2, r2: 7 },
+  ];
+
+  // 1. Inject compiled vbaProject.bin
+  zip.file('xl/vbaProject.bin', vbaProjectBuffer);
+
+  // 2. Update [Content_Types].xml for .xlsm + vbaProject.bin + VML buttons
+  let contentTypes = await zip.file('[Content_Types].xml').async('string');
+  contentTypes = contentTypes.replace(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml',
+    'application/vnd.ms-excel.sheet.macroEnabled.main+xml',
+  );
+  if (!contentTypes.includes('Extension="vml"')) {
+    contentTypes = contentTypes.replace(
+      '<Types ',
+      '<Types ',
+    ).replace(
+      '</Types>',
+      '<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/></Types>',
+    );
+  }
+  if (!contentTypes.includes('/xl/vbaProject.bin')) {
+    contentTypes = contentTypes.replace(
+      '</Types>',
+      '<Override PartName="/xl/vbaProject.bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>',
+    );
+  }
+  zip.file('[Content_Types].xml', contentTypes);
+
+  // 3. Link vbaProject.bin in xl/_rels/workbook.xml.rels
+  let wbRels = await zip.file('xl/_rels/workbook.xml.rels').async('string');
+  if (!wbRels.includes('vbaProject.bin')) {
+    wbRels = wbRels.replace(
+      '</Relationships>',
+      '<Relationship Id="rIdVbaProject" Type="http://schemas.microsoft.com/office/2006/relationships/vbaProject" Target="vbaProject.bin"/></Relationships>',
+    );
+    zip.file('xl/_rels/workbook.xml.rels', wbRels);
+  }
+
+  // 4. Add Form Control buttons VML to target worksheet
+  const sheetPath = `xl/worksheets/sheet${targetSheetIndex}.xml`;
+  const sheetRelsPath = `xl/worksheets/_rels/sheet${targetSheetIndex}.xml.rels`;
+  const sheetFile = zip.file(sheetPath);
+  if (sheetFile) {
+    zip.file('xl/drawings/vmlDrawing1.vml', buildButtonsVml(buttonDefs));
+
+    let sheetXml = await sheetFile.async('string');
+    if (!sheetXml.includes('xmlns:r=')) {
+      sheetXml = sheetXml.replace(
+        '<worksheet ',
+        '<worksheet xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ',
+      );
+    }
+    if (!sheetXml.includes('<legacyDrawing ')) {
+      sheetXml = sheetXml.replace('</worksheet>', '<legacyDrawing r:id="rIdVml1"/></worksheet>');
+    }
+    zip.file(sheetPath, sheetXml);
+
+    const relEntry = '<Relationship Id="rIdVml1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing" Target="../drawings/vmlDrawing1.vml"/>';
+    const existingRels = zip.file(sheetRelsPath);
+    if (existingRels) {
+      let relsXml = await existingRels.async('string');
+      if (!relsXml.includes('vmlDrawing1.vml')) {
+        relsXml = relsXml.replace('</Relationships>', `${relEntry}</Relationships>`);
+        zip.file(sheetRelsPath, relsXml);
+      }
+    } else {
+      zip.file(
+        sheetRelsPath,
+        `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relEntry}</Relationships>`,
+      );
+    }
+  }
+
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+function escapeXml(val) {
+  return String(val ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
+export async function customizeOriginalGinXlsm(templateBuffer, config, adminProductMaster = []) {
+  const zip = await JSZip.loadAsync(templateBuffer);
+  const pmEndRow = Math.max(150, (adminProductMaster?.length || 0) + 1);
+  const sheet2 = zip.file('xl/worksheets/sheet2.xml');
+  if (sheet2) {
+    let xml = await sheet2.async('string');
+    const colLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S'];
+
+    // 1. Update column widths & hidden state for A..S (cols 1..19), keep cols 20..22 intact
+    const colEls = config.columns.slice(0, 19).map((c, idx) => {
+      const colNum = idx + 1;
+      const w = Number(c.width) || 12;
+      const hiddenAttr = c.enabled ? '' : ' hidden="1"';
+      return `<col min="${colNum}" max="${colNum}" width="${w}" customWidth="1"${hiddenAttr}/>`;
+    });
+    colEls.push(
+      '<col min="20" max="20" width="6.83203125" customWidth="1"/>',
+      '<col min="21" max="21" width="9.6640625" customWidth="1"/>',
+      '<col min="22" max="22" width="3.33203125" customWidth="1"/>',
+    );
+    xml = xml.replace(/<cols>[\s\S]*?<\/cols>/, `<cols>${colEls.join('')}</cols>`);
+
+    // 2. Update renamed header labels in Row 4 while keeping exact original cell style (s="...")
+    const r4Match = xml.match(/<row r="4"[^>]*>[\s\S]*?<\/row>/);
+    if (r4Match) {
+      let r4 = r4Match[0];
+      config.columns.slice(0, 19).forEach((c, idx) => {
+        const addr = `${colLetters[idx]}4`;
+        const cellRe = new RegExp(`<c r="${addr}"([^>]*)>[\\s\\S]*?<\\/c>`);
+        const m = r4.match(cellRe);
+        if (m) {
+          const styleMatch = m[1].match(/s="[^"]+"/);
+          const styleAttr = styleMatch ? ` ${styleMatch[0]}` : '';
+          r4 = r4.replace(
+            cellRe,
+            `<c r="${addr}"${styleAttr} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`,
+          );
+        }
+      });
+      xml = xml.replace(r4Match[0], r4);
+    }
+
+    // 3. Expand Product master lookup range in macro formulas if uploaded list exceeds 149 rows
+    if (pmEndRow > 150) {
+      xml = xml.replace(/('Product master'!\$[A-C]\$2:\$[A-C]\$)150\b/g, `$1${pmEndRow}`);
+    }
+
+    // 4. Update pageSetup orientation if present
+    const orient = config.orientation === 'portrait' ? 'portrait' : 'landscape';
+    xml = xml.replace(/(<pageSetup[^>]*\borientation=")[^"]*(")/, `$1${orient}$2`);
+
+    zip.file('xl/worksheets/sheet2.xml', xml);
+  }
+
+  // 5. Patch Product master (sheet4.xml) if Admin uploaded updated rows
+  if (adminProductMaster?.length) {
+    const sheet4 = zip.file('xl/worksheets/sheet4.xml');
+    if (sheet4) {
+      let xml4 = await sheet4.async('string');
+      const allRows = [['BU', 'Category Description', 'Brand Description'], ...adminProductMaster];
+      const cols = ['A', 'B', 'C'];
+      const sheetData = allRows
+        .map((r, idx) => {
+          const rowNum = idx + 1;
+          const cells = cols
+            .map((c, ci) => `<c r="${c}${rowNum}" t="inlineStr"><is><t>${escapeXml(r[ci] ?? '')}</t></is></c>`)
+            .join('');
+          return `<row r="${rowNum}">${cells}</row>`;
+        })
+        .join('');
+      xml4 = xml4.replace(/<sheetData>[\s\S]*?<\/sheetData>/, `<sheetData>${sheetData}</sheetData>`);
+      xml4 = xml4.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:C${allRows.length}"/>`);
+      zip.file('xl/worksheets/sheet4.xml', xml4);
+    }
+  }
+
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
