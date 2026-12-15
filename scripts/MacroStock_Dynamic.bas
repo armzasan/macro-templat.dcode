@@ -114,7 +114,7 @@ Sub Create_Huasuer_Template()
     Dim SaveFile As String, folderPath As String, sep As String
     Dim RedCount As Long, NoPackCount As Long, invRow As Long
     Dim lastFoundSKU As String, tempLastStock As Long
-    Dim InvStatusCol As Long, mapCol As Long, prevRow As Long
+    Dim InvStatusCol As Long, mapCol As Long, cfCol As Long, prevRow As Long
     Dim locKey As String, invRowLoc As Long
     Dim fillSKU As String, fillName As String
     Dim fillBrand As Variant, fillCategory As Variant
@@ -211,6 +211,8 @@ Sub Create_Huasuer_Template()
     If InvStatusCol = 0 Then InvStatusCol = INV_PSTAT_COL
     mapCol = FindColumnAny(wsInv, "Mapp / Un-mapp|Mapp/Un-mapp|Mapp / Unmapp|Mapped|Mapping")
     If mapCol = 0 Then mapCol = INV_MAP_COL
+    cfCol = FindColumnAny(wsInv, "Conversion Factor")
+    If cfCol = 0 Then cfCol = INV_CF_COL
     stepName = "Fill blank SKU rows in Stock"
     Application.StatusBar = "Huasuer: " & stepName
     If s.ProductCode > 0 And s.StockType > 0 Then
@@ -408,7 +410,7 @@ SkipSortStock:
                     invRow = 0
                     If KeyExists(InvIndex, SKU) Then invRow = CLng(InvIndex.Item(SKU))
                     WriteStockRow wsStock, j, wsNew, OutputRow, s, wsInv, invRow
-                    psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize)
+                    psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize, wsInv, invRow, cfCol)
                     invRowLoc = 0
                     locKey = SKU & "|" & UCase$(Trim$(CStr(wsStock.Cells(j, s.StockType).Value)))
                     If KeyExists(InvIndex, locKey) Then invRowLoc = CLng(InvIndex.Item(locKey))
@@ -426,7 +428,7 @@ SkipSortStock:
             ElseIf KeyExists(InvIndex, SKU) Then
                 invRow = CLng(InvIndex.Item(SKU))
                 WriteInvRow wsInv, invRow, wsNew, OutputRow, iv
-                psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize)
+                psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize, wsInv, invRow, cfCol)
                 WriteInvStatus wsInv, invRow, wsNew, OutputRow, InvStatusCol, mapCol
                 RepackRow wsNew, OutputRow, psStr
                 If Not WriteBalance(wsNew, OutputRow, psStr) Then NoPackCount = NoPackCount + 1
@@ -447,7 +449,7 @@ SkipSortStock:
                 invRow = 0
                 If KeyExists(InvIndex, SKU) Then invRow = CLng(InvIndex.Item(SKU))
                 WriteStockRow wsStock, i, wsNew, OutputRow, s, wsInv, invRow
-                psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize)
+                psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize, wsInv, invRow, cfCol)
                 invRowLoc = 0
                 locKey = SKU & "|" & UCase$(Trim$(CStr(wsStock.Cells(i, s.StockType).Value)))
                 If KeyExists(InvIndex, locKey) Then invRowLoc = CLng(InvIndex.Item(locKey))
@@ -472,7 +474,7 @@ SkipSortStock:
                 sStatus = Trim$(CStr(wsInv.Cells(i, InvStatusCol).Value))
                 If UCase$(sStatus) = "ACTIVE" Then
                     WriteInvRow wsInv, i, wsNew, OutputRow, iv
-                    psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize)
+                    psStr = ApplyPackStatus(wsNew, OutputRow, SKU, DictSKUPack, DictPacksize, wsInv, i, cfCol)
                     WriteInvStatus wsInv, i, wsNew, OutputRow, InvStatusCol, mapCol
                     RepackRow wsNew, OutputRow, psStr
                     If Not WriteBalance(wsNew, OutputRow, psStr) Then NoPackCount = NoPackCount + 1
@@ -973,11 +975,17 @@ Private Function IsCountWord(ByVal sTail As String) As Boolean
     Next u
 End Function
 Private Function ApplyPackStatus(wsT As Worksheet, tRow As Long, SKU As String, _
-                                 DictSKUPack As Collection, DictPacksize As Collection) As String
-    Dim ps As String, psA As String, psB As String, psN As String
+                                 DictSKUPack As Collection, DictPacksize As Collection, _
+                                 Optional wsInv As Worksheet = Nothing, Optional ByVal invRow As Long = 0, _
+                                 Optional ByVal cfCol As Long = INV_CF_COL) As String
+    Dim ps As String, psA As String, psB As String, psInv As String, psN As String
     Dim vOne As Double
     If KeyExists(DictSKUPack, SKU) Then psA = Trim$(CStr(DictSKUPack.Item(SKU)))
     If KeyExists(DictPacksize, SKU) Then psB = Trim$(CStr(DictPacksize.Item(SKU)))
+    If psA = "" And psB = "" And Not wsInv Is Nothing And invRow > 0 And cfCol > 0 Then
+        psInv = Trim$(CStr(wsInv.Cells(invRow, cfCol).Value))
+        If psInv = "0" Then psInv = ""
+    End If
     psN = PackFromText(CStr(wsT.Cells(tRow, C_DESC).Value))
     If IsUsablePack(psA) Then
         ps = psA
@@ -987,6 +995,7 @@ Private Function ApplyPackStatus(wsT As Worksheet, tRow As Long, SKU As String, 
         vOne = 0
         If psA <> "" Then vOne = PackCS(psA)
         If vOne <= 0 And psB <> "" Then vOne = PackCS(psB)
+        If vOne <= 0 And psInv <> "" Then vOne = PackCS(psInv)
         If vOne > 0 And IsUsablePack(psN) Then
             If Abs(PackCS(psN) - vOne) < 1E-06 Then ps = psN
         End If
@@ -995,6 +1004,8 @@ Private Function ApplyPackStatus(wsT As Worksheet, tRow As Long, SKU As String, 
                 ps = psA
             ElseIf psB <> "" Then
                 ps = psB
+            ElseIf psInv <> "" Then
+                ps = psInv
             End If
         End If
     End If
@@ -1002,6 +1013,8 @@ Private Function ApplyPackStatus(wsT As Worksheet, tRow As Long, SKU As String, 
         wsT.Cells(tRow, C_PACK).Value = psA
     ElseIf psB <> "" Then
         wsT.Cells(tRow, C_PACK).Value = psB
+    ElseIf psInv <> "" Then
+        wsT.Cells(tRow, C_PACK).Value = psInv
     Else
         wsT.Cells(tRow, C_PACK).Value = ps
     End If
