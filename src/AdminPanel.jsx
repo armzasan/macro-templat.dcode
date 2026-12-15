@@ -386,23 +386,42 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
     if (!file) return;
     try {
       const buf = new Uint8Array(await file.arrayBuffer());
-      let bin = '';
-      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-      const base64 = btoa(bin);
-      const next = {
-        ...draft,
-        stockProductSequence: {
-          name: file.name,
-          size: buf.length,
+      const base64 = uint8ToBase64(buf);
+      const token = ghToken.trim();
+      if (buf.length <= 3 * 1024 * 1024) {
+        const next = {
+          ...draft,
+          stockProductSequence: { name: file.name, size: buf.length, base64 },
+        };
+        try {
+          saveAdminSettings(next);
+          setDraft(next);
+          onSave(next);
+        } catch {
+          // ignore localStorage quota if publishing directly to GitHub
+        }
+      }
+      if (token) {
+        setPublishing(true);
+        setSavedMsg(`กำลังอัปโหลด ${file.name} ขึ้น GitHub...`);
+        await githubPutFile(
+          token,
+          'public/stock/product_sequence_hpc.xlsx',
           base64,
-        },
-      };
-      saveAdminSettings(next);
-      setDraft(next);
-      onSave(next);
-      setSavedMsg(`อัปโหลด Product Sequence HPC สำเร็จ (${file.name}, ${Math.round(buf.length / 1024)} KB) ✓`);
+          `Update Product Sequence HPC.xlsx (${file.name}) from Admin Dashboard`,
+        );
+        setSavedMsg(
+          `อัปเดต Product Sequence HPC.xlsx ขึ้นเว็บจริงสำเร็จ (${Math.round(buf.length / 1024)} KB) ✓ ผู้ใช้ทุกคนจะได้ไฟล์ใหม่ใน ~1 นาที`,
+        );
+      } else {
+        setSavedMsg(
+          `บันทึกเฉพาะเครื่องนี้แล้ว (${file.name}) — กรุณาใส่ GitHub Token ในหน้าแรกของ Admin แล้วอัปโหลดซ้ำเพื่อเผยแพร่ให้ทุกคน`,
+        );
+      }
     } catch (err) {
-      setSavedMsg(`บันทึกไฟล์ไม่สำเร็จ (อาจใหญ่เกินความจุเบราว์เซอร์): ${err.message}`);
+      setSavedMsg(`อัปโหลดไฟล์ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setPublishing(false);
     }
     e.target.value = '';
   };
@@ -423,9 +442,29 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
       setDraft(next);
       saveAdminSettings(next);
       onSave(next);
-      setSavedMsg(`อัปโหลดและบันทึก Product master แล้ว (${rows.length} รายการ) ✓`);
+      const token = ghToken.trim();
+      if (token) {
+        setPublishing(true);
+        setSavedMsg(`กำลังเผยแพร่ Product master (${rows.length} รายการ) ขึ้น GitHub...`);
+        const jsonBytes = new TextEncoder().encode(JSON.stringify(rows));
+        await githubPutFile(
+          token,
+          'public/gin_product_master.json',
+          uint8ToBase64(jsonBytes),
+          `Update GIN Product master (${rows.length} rows) from Admin Dashboard`,
+        );
+        setSavedMsg(
+          `อัปเดต Product master ขึ้นเว็บจริงสำเร็จ (${rows.length} รายการ) ✓ ผู้ใช้ทุกคนจะได้ข้อมูลใหม่ใน ~1 นาที`,
+        );
+      } else {
+        setSavedMsg(
+          `บันทึกเฉพาะเครื่องนี้แล้ว (${rows.length} รายการ) — ใส่ GitHub Token เพื่อเผยแพร่ให้ผู้ใช้ทุกคน`,
+        );
+      }
     } catch (err) {
-      setSavedMsg(`อ่านไฟล์ Product master ไม่สำเร็จ: ${err.message}`);
+      setSavedMsg(`อ่านหรืออัปโหลด Product master ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setPublishing(false);
     }
     e.target.value = '';
   };

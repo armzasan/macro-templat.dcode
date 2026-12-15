@@ -53,7 +53,7 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
           folder.file(f.name, customSeq.base64, { base64: true });
           continue;
         }
-        const res = await fetch(`${import.meta.env.BASE_URL}${f.url}`);
+        const res = await fetch(`${import.meta.env.BASE_URL}${f.url}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`ไม่พบไฟล์ ${f.name}`);
         const buf = await res.arrayBuffer();
         const bytes = f.custom ? await customizeStockTemplateXlsx(buf, config) : new Uint8Array(buf);

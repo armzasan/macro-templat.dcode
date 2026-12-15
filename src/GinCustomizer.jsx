@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_GIN_CONFIG } from './templateConfig.js';
 import { colLetter } from './excelBuilder.js';
 import { customizeOriginalGinXlsm } from './xlsmBuilder.js';
@@ -6,7 +6,19 @@ import { customizeOriginalGinXlsm } from './xlsmBuilder.js';
 export default function GinCustomizer({ onBack, adminSettings, allowDownload = true, downloadNote = '' }) {
   const [config, setConfig] = useState(() => structuredClone(DEFAULT_GIN_CONFIG));
   const [exporting, setExporting] = useState(false);
-  const customPmCount = adminSettings?.ginProductMaster?.length || 0;
+  const [remotePm, setRemotePm] = useState([]);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}gin_product_master.json`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setRemotePm(rows);
+      })
+      .catch(() => {});
+  }, []);
+
+  const activeProductMaster = adminSettings?.ginProductMaster?.length ? adminSettings.ginProductMaster : remotePm;
+  const customPmCount = activeProductMaster.length;
 
   const visibleCols = useMemo(
     () => config.columns.map((c, i) => ({ ...c, colLetter: colLetter(i + 1) })).filter((c) => c.enabled),
@@ -39,7 +51,7 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
       const buf = await res.arrayBuffer();
       const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject_gin.bin`).catch(() => null);
       const vbaBuf = vbaRes?.ok ? await vbaRes.arrayBuffer() : null;
-      const outBytes = await customizeOriginalGinXlsm(buf, config, adminSettings?.ginProductMaster || [], vbaBuf);
+      const outBytes = await customizeOriginalGinXlsm(buf, config, activeProductMaster, vbaBuf);
       const blob = new Blob([outBytes], {
         type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
       });
