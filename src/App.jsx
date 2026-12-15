@@ -6,6 +6,7 @@ import GuidePage from './GuidePage.jsx';
 import AdminPanel, {
   loadAdminSettings,
   resolveAnnouncement,
+  resolveExtraModules,
   resolveModuleAccess,
   verifyAdminPassword,
 } from './AdminPanel.jsx';
@@ -229,7 +230,16 @@ export default function App() {
   }
 
   const announcement = resolveAnnouncement(remoteStatus, adminSettings.moduleStatus);
-  const restrictedItems = MODULES.map((m) => {
+  const extraModules = resolveExtraModules(remoteStatus, adminSettings.moduleStatus);
+  const allModules = [
+    ...MODULES,
+    ...extraModules.map((m, idx) => ({
+      ...m,
+      no: String(MODULES.length + idx + 1).padStart(2, '0'),
+      ready: true,
+    })),
+  ];
+  const restrictedItems = allModules.map((m) => {
     const acc = getAccess(m.id);
     const isDirect = Boolean(m.downloadFile);
     if (isDirect && !acc.allowDownload) {
@@ -264,7 +274,7 @@ export default function App() {
             </h1>
             <div className="brand-sub">ระบบออกแบบและดาวน์โหลดเทมเพลต Excel</div>
           </div>
-          <span className="badge">{MODULES.length} โมดูลหลัก</span>
+          <span className="badge">{allModules.length} โมดูลหลัก</span>
         </div>
         <div className="topbar-actions">
           <button type="button" className="btn btn-secondary" onClick={() => navigate('guide')}>
@@ -322,17 +332,18 @@ export default function App() {
               )}
             </div>
             <p className="notice-msg notice-msg-ok" style={{ marginBottom: 0 }}>
-              สามารถเข้าปรับแต่งและดาวน์โหลดเทมเพลตได้ครบทั้ง {MODULES.length} โมดูล
+              สามารถเข้าปรับแต่งและดาวน์โหลดเทมเพลตได้ครบทั้ง {allModules.length} โมดูล
             </p>
           </section>
         )}
 
         <div className="module-grid">
-          {MODULES.map((m) => {
+          {allModules.map((m) => {
             const acc = getAccess(m.id);
             const isDirectDownload = Boolean(m.downloadFile);
             const canOpen = m.ready && (isDirectDownload ? acc.allowDownload : acc.allowEdit);
             const editOnly = !isDirectDownload && acc.allowEdit && !acc.allowDownload;
+            const fileExt = ((m.downloadName || m.downloadFile || '').match(/\.[^.]+$/) || ['.xlsb'])[0];
             const handleClick = () => {
               if (!canOpen) return;
               if (m.downloadFile) {
@@ -356,7 +367,7 @@ export default function App() {
               : editOnly
                 ? 'เปิดดู / แก้ไข (ปิดดาวน์โหลด) →'
                 : isDirectDownload
-                  ? 'ดาวน์โหลดไฟล์ (.xlsb) ↓'
+                  ? `ดาวน์โหลดไฟล์ (${fileExt}) ↓`
                   : 'เปิดใช้งาน →';
             return (
               <button

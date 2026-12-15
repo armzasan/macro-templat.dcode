@@ -38,6 +38,70 @@ export function resolveAnnouncement(remoteStatus = {}, localStatus = {}) {
   };
 }
 
+export function resolveExtraModules(remoteStatus = {}, localStatus = {}) {
+  const list = Array.isArray(localStatus?._extraModules)
+    ? localStatus._extraModules
+    : Array.isArray(remoteStatus?._extraModules)
+      ? remoteStatus._extraModules
+      : [];
+  return list.filter((m) => m && m.id && m.title && m.downloadFile);
+}
+
+function uint8ToBase64(bytes) {
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(bin);
+}
+
+async function githubPutFile(token, repoPath, base64Content, message) {
+  const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/${repoPath}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+  };
+  const curRes = await fetch(apiUrl, { headers });
+  let sha;
+  if (curRes.ok) {
+    sha = (await curRes.json()).sha;
+  } else if (curRes.status !== 404) {
+    throw new Error(`GitHub API ${curRes.status} (ตรวจสอบ Token หรือสิทธิ์ Contents)`);
+  }
+  const putRes = await fetch(apiUrl, {
+    method: 'PUT',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message,
+      content: base64Content,
+      branch: 'main',
+      ...(sha ? { sha } : {}),
+    }),
+  });
+  if (!putRes.ok) {
+    const errBody = await putRes.text();
+    throw new Error(`อัปเดตไม่สำเร็จ (${putRes.status}): ${errBody.slice(0, 140)}`);
+  }
+}
+
+async function githubDeleteFile(token, repoPath, message) {
+  const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/${repoPath}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+  };
+  const curRes = await fetch(apiUrl, { headers });
+  if (!curRes.ok) return;
+  const { sha } = await curRes.json();
+  if (!sha) return;
+  await fetch(apiUrl, {
+    method: 'DELETE',
+    headers: { ...headers, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, sha, branch: 'main' }),
+  });
+}
+
 export async function verifyAdminPassword(input) {
   if (!globalThis.crypto?.subtle) {
     throw new Error('กรุณาเปิดผ่าน https:// หรือ localhost เพื่อเข้าสู่ระบบหลังบ้าน');
@@ -75,6 +139,7 @@ export function saveAdminSettings(settings) {
 
 const ADMIN_MODULES = [
   { id: 'access', label: 'ควบคุมเปิด/ปิดโมดูล', ready: true },
+  { id: 'extra', label: '+ เพิ่ม / ลบโมดูลไฟล์', ready: true },
   { id: 'pana', label: '01 ใบปะหน้า (pana)', ready: true },
   { id: 'gin', label: '02 ใบเรียง GIN', ready: true },
   { id: 'stock', label: '03 Macro Stock', ready: true },
@@ -88,12 +153,27 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
   const [savedMsg, setSavedMsg] = useState('');
   const [ghToken, setGhToken] = useState(() => localStorage.getItem(GH_TOKEN_KEY) || '');
   const [publishing, setPublishing] = useState(false);
+  const [newModTitle, setNewModTitle] = useState('');
+  const [newModDesc, setNewModDesc] = useState('');
+  const [newModFile, setNewModFile] = useState(null);
+  const [newModDlName, setNewModDlName] = useState('');
 
   const defaultLayout = computeLayout(DEFAULT_CONFIG);
   const formulaCols = DEFAULT_COLUMNS.filter((c) => c.type === 'formula');
 
   const getDraftAccess = (id) => resolveModuleAccess(id, remoteStatus, draft.moduleStatus);
   const draftAnnouncement = resolveAnnouncement(remoteStatus, draft.moduleStatus);
+  const draftExtraModules = resolveExtraModules(remoteStatus, draft.moduleStatus);
+  const allControlledModules = [
+    ...CONTROLLED_MODULES,
+    ...draftExtraModules.map((m, idx) => ({
+      id: m.id,
+      no: String(CONTROLLED_MODULES.length + idx + 1).padStart(2, '0'),
+      label: m.title,
+      hasEditor: false,
+      isExtra: true,
+    })),
+  ];
 
   const updateAnnouncement = (patch) => {
     setDraft((p) => {
@@ -121,13 +201,18 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
     });
   };
 
-  const buildFullStatusPayload = () => {
+  const buildFullStatusPayload = (extraOverride = null) => {
+    const extras = extraOverride ?? draftExtraModules;
     const out = {};
     for (const m of CONTROLLED_MODULES) {
       const acc = getDraftAccess(m.id);
       out[m.id] = m.hasEditor
         ? { allowEdit: acc.allowEdit, allowDownload: acc.allowDownload, note: acc.note }
         : { allowDownload: acc.allowDownload, note: acc.note };
+    }
+    for (const m of extras) {
+      const acc = getDraftAccess(m.id);
+      out[m.id] = { allowDownload: acc.allowDownload, note: acc.note };
     }
     const nowStr = new Date().toLocaleString('th-TH', {
       day: '2-digit',
@@ -142,6 +227,7 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
       message: draftAnnouncement.message.trim(),
       updatedAt: nowStr,
     };
+    out._extraModules = extras;
     return out;
   };
 
@@ -168,37 +254,8 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
     setSavedMsg('กำลังเผยแพร่สถานะเปิด/ปิดขึ้น GitHub...');
     try {
       const payload = buildFullStatusPayload();
-      const apiUrl = `https://api.github.com/repos/${GH_REPO}/contents/${GH_STATUS_PATH}`;
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-      };
-      const curRes = await fetch(apiUrl, { headers });
-      let sha;
-      if (curRes.ok) {
-        const curJson = await curRes.json();
-        sha = curJson.sha;
-      } else if (curRes.status !== 404) {
-        throw new Error(`GitHub API ${curRes.status} (ตรวจสอบ Token หรือสิทธิ์ Contents)`);
-      }
-      const jsonText = JSON.stringify(payload, null, 2) + '\n';
-      const bytes = new TextEncoder().encode(jsonText);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      const putRes = await fetch(apiUrl, {
-        method: 'PUT',
-        headers: { ...headers, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: 'Update module access status from Admin Dashboard',
-          content: btoa(bin),
-          branch: 'main',
-          ...(sha ? { sha } : {}),
-        }),
-      });
-      if (!putRes.ok) {
-        const errBody = await putRes.text();
-        throw new Error(`อัปเดตไม่สำเร็จ (${putRes.status}): ${errBody.slice(0, 140)}`);
-      }
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(payload, null, 2) + '\n');
+      await githubPutFile(token, GH_STATUS_PATH, uint8ToBase64(jsonBytes), 'Update module access status from Admin Dashboard');
       const next = { ...draft, moduleStatus: payload };
       saveAdminSettings(next);
       setDraft(next);
@@ -207,6 +264,90 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
       setSavedMsg('เผยแพร่ขึ้น GitHub สำเร็จ ✓ หน้าเว็บจะอัปเดตให้ผู้ใช้ทุกคนภายใน ~1 นาที');
     } catch (err) {
       setSavedMsg(`เผยแพร่ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleAddExtraModule = async (e) => {
+    e.preventDefault();
+    const token = ghToken.trim();
+    const title = newModTitle.trim();
+    if (!token) {
+      setSavedMsg('กรุณากรอก GitHub Token (สิทธิ์ Contents: Read & Write) ก่อนเพิ่มโมดูล');
+      return;
+    }
+    if (!title || !newModFile) {
+      setSavedMsg('กรุณากรอกชื่อโมดูลและเลือกไฟล์ที่ต้องการอัปโหลด');
+      return;
+    }
+    if (newModFile.size > 25 * 1024 * 1024) {
+      setSavedMsg('ไฟล์ใหญ่เกิน 25 MB (ขีดจำกัด GitHub API)');
+      return;
+    }
+    localStorage.setItem(GH_TOKEN_KEY, token);
+    setPublishing(true);
+    setSavedMsg(`กำลังอัปโหลดไฟล์ ${newModFile.name} ขึ้น GitHub...`);
+    try {
+      const id = `ext_${Date.now()}`;
+      const extMatch = newModFile.name.match(/\.[^.]+$/);
+      const ext = extMatch ? extMatch[0].toLowerCase() : '.xlsx';
+      const safeFile = `${id}${ext}`;
+      const dlName = (newModDlName.trim() || newModFile.name).trim();
+      const desc = newModDesc.trim() || `ดาวน์โหลดไฟล์ ${dlName} พร้อมใช้งานใน Excel ทันที`;
+      const bytes = new Uint8Array(await newModFile.arrayBuffer());
+      await githubPutFile(token, `public/uploads/${safeFile}`, uint8ToBase64(bytes), `Upload module file ${dlName}`);
+      const nextExtras = [
+        ...draftExtraModules,
+        { id, title, desc, downloadFile: `uploads/${safeFile}`, downloadName: dlName },
+      ];
+      const payload = buildFullStatusPayload(nextExtras);
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(payload, null, 2) + '\n');
+      await githubPutFile(token, GH_STATUS_PATH, uint8ToBase64(jsonBytes), `Add module: ${title}`);
+      const next = { ...draft, moduleStatus: payload };
+      saveAdminSettings(next);
+      setDraft(next);
+      onSave(next);
+      if (onPublishedRemote) onPublishedRemote(payload);
+      setNewModTitle('');
+      setNewModDesc('');
+      setNewModFile(null);
+      setNewModDlName('');
+      setSavedMsg(`เพิ่มโมดูล "${title}" สำเร็จ ✓ หน้าเว็บจะอัปเดตภายใน ~1 นาที`);
+    } catch (err) {
+      setSavedMsg(`เพิ่มโมดูลไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleDeleteExtraModule = async (mod) => {
+    const token = ghToken.trim();
+    if (!token) {
+      setSavedMsg('กรุณากรอก GitHub Token ก่อนลบโมดูล');
+      return;
+    }
+    if (!window.confirm(`ยืนยันลบโมดูล "${mod.title}" และไฟล์ออกจากเว็บ?`)) return;
+    localStorage.setItem(GH_TOKEN_KEY, token);
+    setPublishing(true);
+    setSavedMsg(`กำลังลบโมดูล "${mod.title}"...`);
+    try {
+      const nextExtras = draftExtraModules.filter((m) => m.id !== mod.id);
+      const payload = buildFullStatusPayload(nextExtras);
+      delete payload[mod.id];
+      const jsonBytes = new TextEncoder().encode(JSON.stringify(payload, null, 2) + '\n');
+      await githubPutFile(token, GH_STATUS_PATH, uint8ToBase64(jsonBytes), `Remove module: ${mod.title}`);
+      if (mod.downloadFile?.startsWith('uploads/')) {
+        await githubDeleteFile(token, `public/${mod.downloadFile}`, `Delete file ${mod.downloadName}`).catch(() => {});
+      }
+      const next = { ...draft, moduleStatus: payload };
+      saveAdminSettings(next);
+      setDraft(next);
+      onSave(next);
+      if (onPublishedRemote) onPublishedRemote(payload);
+      setSavedMsg(`ลบโมดูล "${mod.title}" เรียบร้อย ✓`);
+    } catch (err) {
+      setSavedMsg(`ลบโมดูลไม่สำเร็จ: ${err.message}`);
     } finally {
       setPublishing(false);
     }
@@ -322,15 +463,15 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
   };
 
   const activeModMeta = ADMIN_MODULES.find((m) => m.id === selectedMod) || ADMIN_MODULES[0];
-  const openCount = CONTROLLED_MODULES.filter((m) => {
+  const openCount = allControlledModules.filter((m) => {
     const a = getDraftAccess(m.id);
     return m.hasEditor ? a.allowEdit && a.allowDownload : a.allowDownload;
   }).length;
-  const closedCount = CONTROLLED_MODULES.filter((m) => {
+  const closedCount = allControlledModules.filter((m) => {
     const a = getDraftAccess(m.id);
     return m.hasEditor ? !a.allowEdit && !a.allowDownload : !a.allowDownload;
   }).length;
-  const dlOpenCount = CONTROLLED_MODULES.filter((m) => getDraftAccess(m.id).allowDownload).length;
+  const dlOpenCount = allControlledModules.filter((m) => getDraftAccess(m.id).allowDownload).length;
   const customFormulaCount = Object.keys(draft.formulaOverrides || {}).length;
 
   return (
@@ -420,9 +561,9 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
               <div className="adm-kpi-top">
                 <div>
                   <div className="adm-kpi-label">โมดูลทั้งหมด</div>
-                  <div className="adm-kpi-val">{CONTROLLED_MODULES.length}</div>
+                  <div className="adm-kpi-val">{allControlledModules.length}</div>
                 </div>
-                <div className="adm-kpi-icon">05</div>
+                <div className="adm-kpi-icon">{String(allControlledModules.length).padStart(2, '0')}</div>
               </div>
               <div className="adm-kpi-foot">
                 <span className="ok">เปิดปกติ {openCount}</span>
@@ -440,16 +581,16 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                 <div>
                   <div className="adm-kpi-label">เปิดให้ดาวน์โหลด</div>
                   <div className="adm-kpi-val">
-                    {dlOpenCount}/{CONTROLLED_MODULES.length}
+                    {dlOpenCount}/{allControlledModules.length}
                   </div>
                 </div>
                 <div className="adm-kpi-icon">↓</div>
               </div>
               <div className="adm-kpi-foot">
-                {dlOpenCount === CONTROLLED_MODULES.length ? (
+                {dlOpenCount === allControlledModules.length ? (
                   <span className="ok">ดาวน์โหลดได้ครบทุกโมดูล</span>
                 ) : (
-                  <span className="warn">ปิดดาวน์โหลด {CONTROLLED_MODULES.length - dlOpenCount} โมดูล</span>
+                  <span className="warn">ปิดดาวน์โหลด {allControlledModules.length - dlOpenCount} โมดูล</span>
                 )}
               </div>
             </div>
@@ -492,7 +633,7 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
               </p>
 
               <div className="col-list" style={{ gap: 10 }}>
-                {CONTROLLED_MODULES.map((m) => {
+                {allControlledModules.map((m) => {
                   const acc = getDraftAccess(m.id);
                   const isFullyClosed = m.hasEditor ? !acc.allowEdit && !acc.allowDownload : !acc.allowDownload;
                   return (
@@ -674,6 +815,106 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                 </div>
               </section>
             </div>
+          </div>
+        ) : selectedMod === 'extra' ? (
+          <div className="adm-split">
+            <form className="adm-card" onSubmit={handleAddExtraModule}>
+              <h2>เพิ่มโมดูลดาวน์โหลดไฟล์ Excel ใหม่</h2>
+              <p className="adm-card-sub">
+                อัปโหลดไฟล์ Excel / Macro (.xlsb, .xlsx, .xlsm, .zip ไม่เกิน 25 MB) ระบบจะสร้างการ์ดใหม่บนหน้าแรกให้อัตโนมัติ
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <label className="field">
+                  <span>ชื่อโมดูล *</span>
+                  <input
+                    type="text"
+                    required
+                    placeholder="เช่น ใบสรุปยอดขายรายเดือน"
+                    value={newModTitle}
+                    onChange={(e) => setNewModTitle(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>คำอธิบายสั้นๆ (ไม่บังคับ)</span>
+                  <input
+                    type="text"
+                    placeholder="เช่น ดาวน์โหลดไฟล์เทมเพลตพร้อมสูตรคำนวณ"
+                    value={newModDesc}
+                    onChange={(e) => setNewModDesc(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>เลือกไฟล์ที่ต้องการให้ผู้ใช้ดาวน์โหลด *</span>
+                  <input
+                    type="file"
+                    accept=".xlsb,.xlsx,.xlsm,.xls,.zip"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setNewModFile(f);
+                      if (f && !newModDlName) setNewModDlName(f.name);
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  <span>ชื่อไฟล์ตอนผู้ใช้ดาวน์โหลด</span>
+                  <input
+                    type="text"
+                    placeholder="เช่น Template_Report.xlsb"
+                    value={newModDlName}
+                    onChange={(e) => setNewModDlName(e.target.value)}
+                  />
+                </label>
+                <label className="field">
+                  <span>GitHub Token (ใช้ตัวเดียวกับปุ่มเผยแพร่)</span>
+                  <input
+                    type="password"
+                    placeholder="github_pat_..."
+                    value={ghToken}
+                    onChange={(e) => setGhToken(e.target.value)}
+                  />
+                </label>
+                <button type="submit" className="btn btn-primary" disabled={publishing}>
+                  {publishing ? 'กำลังอัปโหลดและเผยแพร่...' : 'อัปโหลดไฟล์และเพิ่มโมดูลขึ้นเว็บ (GitHub)'}
+                </button>
+              </div>
+            </form>
+
+            <section className="adm-card">
+              <h2>โมดูลไฟล์ที่เพิ่มไว้ ({draftExtraModules.length})</h2>
+              <p className="adm-card-sub">
+                โมดูลที่เพิ่มจะแสดงต่อจาก 05 บนหน้าแรก และควบคุมเปิด/ปิดได้ในแท็บหลัก
+              </p>
+              {draftExtraModules.length === 0 ? (
+                <div style={{ fontSize: 13, color: '#64748b', padding: '12px 0' }}>
+                  ยังไม่มีโมดูลเพิ่มเติม — เพิ่มได้จากฟอร์มฝั่งซ้าย
+                </div>
+              ) : (
+                <div className="col-list" style={{ gap: 10 }}>
+                  {draftExtraModules.map((m, idx) => (
+                    <div key={m.id} className="col-item" style={{ padding: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                        <div>
+                          <span className="module-no" style={{ marginRight: 8 }}>
+                            {String(CONTROLLED_MODULES.length + idx + 1).padStart(2, '0')}
+                          </span>
+                          <strong>{m.title}</strong>
+                          <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>{m.downloadName}</div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          style={{ minHeight: 32, padding: '4px 10px', fontSize: 12, color: '#dc2626' }}
+                          disabled={publishing}
+                          onClick={() => handleDeleteExtraModule(m)}
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         ) : selectedMod === 'gin' ? (
           <section className="card">
