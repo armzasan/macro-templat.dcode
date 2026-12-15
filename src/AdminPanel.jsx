@@ -21,15 +21,16 @@ export async function verifyAdminPassword(input) {
 export function loadAdminSettings() {
   try {
     const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
-    if (!raw) return { defaults: {}, formulaOverrides: {}, ginProductMaster: [] };
+    if (!raw) return { defaults: {}, formulaOverrides: {}, ginProductMaster: [], stockProductSequence: null };
     const parsed = JSON.parse(raw);
     return {
       defaults: parsed.defaults || {},
       formulaOverrides: parsed.formulaOverrides || {},
       ginProductMaster: Array.isArray(parsed.ginProductMaster) ? parsed.ginProductMaster : [],
+      stockProductSequence: parsed.stockProductSequence || null,
     };
   } catch {
-    return { defaults: {}, formulaOverrides: {}, ginProductMaster: [] };
+    return { defaults: {}, formulaOverrides: {}, ginProductMaster: [], stockProductSequence: null };
   }
 }
 
@@ -40,7 +41,7 @@ export function saveAdminSettings(settings) {
 const ADMIN_MODULES = [
   { id: 'pana', label: '01 ใบปะหน้า (pana)', ready: true },
   { id: 'gin', label: '02 ใบเรียง GIN', ready: true },
-  { id: 'stock', label: '03 Macro Stock', ready: false },
+  { id: 'stock', label: '03 Macro Stock', ready: true },
   { id: 'billing', label: '04 ใบวางบิล', ready: false },
 ];
 
@@ -73,11 +74,37 @@ export default function AdminPanel({ settings, onSave, onBack }) {
   };
 
   const handleResetAll = () => {
-    const fresh = { defaults: {}, formulaOverrides: {}, ginProductMaster: [] };
+    const fresh = { defaults: {}, formulaOverrides: {}, ginProductMaster: [], stockProductSequence: null };
     setDraft(fresh);
     saveAdminSettings(fresh);
     onSave(fresh);
     setSavedMsg('รีเซ็ตกลับเป็นค่าและสูตรเริ่มต้นแล้ว');
+  };
+
+  const handleUploadStockSeq = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      const base64 = btoa(bin);
+      const next = {
+        ...draft,
+        stockProductSequence: {
+          name: file.name,
+          size: buf.length,
+          base64,
+        },
+      };
+      saveAdminSettings(next);
+      setDraft(next);
+      onSave(next);
+      setSavedMsg(`อัปโหลด Product Sequence HPC สำเร็จ (${file.name}, ${Math.round(buf.length / 1024)} KB) ✓`);
+    } catch (err) {
+      setSavedMsg(`บันทึกไฟล์ไม่สำเร็จ (อาจใหญ่เกินความจุเบราว์เซอร์): ${err.message}`);
+    }
+    e.target.value = '';
   };
 
   const handleUploadProductMaster = async (e) => {
@@ -122,6 +149,7 @@ export default function AdminPanel({ settings, onSave, onBack }) {
         defaults: parsed.defaults || {},
         formulaOverrides: parsed.formulaOverrides || {},
         ginProductMaster: Array.isArray(parsed.ginProductMaster) ? parsed.ginProductMaster : [],
+        stockProductSequence: parsed.stockProductSequence || null,
       };
       setDraft(next);
       saveAdminSettings(next);
@@ -212,6 +240,54 @@ export default function AdminPanel({ settings, onSave, onBack }) {
                     className="btn btn-secondary"
                     onClick={() => {
                       const next = { ...draft, ginProductMaster: [] };
+                      setDraft(next);
+                      saveAdminSettings(next);
+                      onSave(next);
+                    }}
+                  >
+                    กลับไปใช้ต้นฉบับ
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        ) : selectedMod === 'stock' ? (
+          <section className="card">
+            <h2>ไฟล์ Product Sequence HPC (Macro Stock)</h2>
+            <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
+              อัปโหลดไฟล์ <code>Product Sequence HPC.xlsx</code> ตัวใหม่ ระบบจะนำไปแทนที่ในชุด{' '}
+              <code>Macro Covert stock 8.2.zip</code> ที่ผู้ใช้ดาวน์โหลดโดยอัตโนมัติ
+            </p>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                padding: '12px 14px',
+                background: '#fff',
+                border: '1px solid #cbd5e1',
+                borderRadius: 8,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ fontSize: 13 }}>
+                <strong>สถานะปัจจุบัน:</strong>{' '}
+                {draft.stockProductSequence
+                  ? `ใช้ไฟล์ที่อัปโหลด (${draft.stockProductSequence.name}, ${Math.round(draft.stockProductSequence.size / 1024)} KB)`
+                  : 'ใช้ไฟล์ต้นฉบับในโปรเจกต์ (Product Sequence HPC.xlsx)'}
+              </span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <label className="btn btn-primary">
+                  อัปโหลด Product Sequence HPC (.xlsx)
+                  <input type="file" accept=".xlsx,.xlsb,.xlsm,.xls" onChange={handleUploadStockSeq} hidden />
+                </label>
+                {draft.stockProductSequence && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      const next = { ...draft, stockProductSequence: null };
                       setDraft(next);
                       saveAdminSettings(next);
                       onSave(next);

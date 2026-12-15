@@ -126,7 +126,7 @@ export default function App() {
   }
 
   if (active === 'stock') {
-    return <StockCustomizer onBack={() => navigate('home')} />;
+    return <StockCustomizer adminSettings={adminSettings} onBack={() => navigate('home')} />;
   }
 
   if (active === 'guide') {
