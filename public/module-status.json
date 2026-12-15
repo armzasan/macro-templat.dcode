@@ -1,6 +1,6 @@
 {
   "pana": {
-    "allowEdit": false,
+    "allowEdit": true,
     "allowDownload": false,
     "note": "ปิดชั่วคราว"
   },
