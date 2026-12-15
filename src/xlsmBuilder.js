@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { DEFAULT_GIN_COLUMNS } from './templateConfig.js';
 
 function buildButtonsVml(buttons) {
   const shapes = buttons
@@ -153,24 +154,71 @@ export async function customizeOriginalGinXlsm(templateBuffer, config, adminProd
     );
     xml = xml.replace(/<cols>[\s\S]*?<\/cols>/, `<cols>${colEls.join('')}</cols>`);
 
-    // 2. Update renamed header labels in Row 4 while keeping exact original cell style (s="...")
+    // 2. Remap cells in Row 4 (headers) & Row 5+ (data/formulas) according to user's column order
+    const origLettersById = Object.fromEntries(DEFAULT_GIN_COLUMNS.map((c, i) => [c.id, colLetters[i]]));
+    const newLetterById = Object.fromEntries(config.columns.slice(0, 19).map((c, i) => [c.id, colLetters[i]]));
+    const oldToNew = {};
+    config.columns.slice(0, 19).forEach((c, newIdx) => {
+      const origL = origLettersById[c.id];
+      if (origL) oldToNew[origL] = colLetters[newIdx];
+    });
+
     const r4Match = xml.match(/<row r="4"[^>]*>[\s\S]*?<\/row>/);
     if (r4Match) {
-      let r4 = r4Match[0];
-      config.columns.slice(0, 19).forEach((c, idx) => {
-        const addr = `${colLetters[idx]}4`;
-        const cellRe = new RegExp(`<c r="${addr}"([^>]*)>[\\s\\S]*?<\\/c>`);
-        const m = r4.match(cellRe);
-        if (m) {
-          const styleMatch = m[1].match(/s="[^"]+"/);
-          const styleAttr = styleMatch ? ` ${styleMatch[0]}` : '';
-          r4 = r4.replace(
-            cellRe,
-            `<c r="${addr}"${styleAttr} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`,
-          );
+      const r4 = r4Match[0];
+      const origCellStyles = {};
+      for (const l of colLetters) {
+        const m = r4.match(new RegExp(`<c r="${l}4"([^>]*)>`));
+        const sm = m?.[1]?.match(/s="[^"]+"/);
+        origCellStyles[l] = sm ? ` ${sm[0]}` : '';
+      }
+      const rebuiltAtoS = config.columns
+        .slice(0, 19)
+        .map((c, newIdx) => {
+          const newAddr = `${colLetters[newIdx]}4`;
+          const styleAttr = origCellStyles[origLettersById[c.id]] || origCellStyles[colLetters[newIdx]] || '';
+          return `<c r="${newAddr}"${styleAttr} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`;
+        })
+        .join('');
+      const openTag = r4.match(/^<row r="4"[^>]*>/)[0];
+      const tailCells = [...r4.matchAll(/<c r="(?:[T-Z]|AA)4"[\s\S]*?(?:\/>|<\/c>)/g)].map((m) => m[0]).join('');
+      xml = xml.replace(r4, `${openTag}${rebuiltAtoS}${tailCells}</row>`);
+    }
+
+    // Rewrite formula references in sheet2.xml for moved SKU / pick totals columns
+    const newSku = newLetterById.sku || 'E';
+    const newCase = newLetterById.pickCase || 'K';
+    const newPack = newLetterById.pickPack || 'L';
+    const newPiece = newLetterById.pickPiece || 'M';
+    if (newSku !== 'E') {
+      xml = xml.replaceAll('$E$5:$E$604', `$${newSku}$5:$${newSku}$604`);
+    }
+    if (newCase !== 'K') xml = xml.replaceAll('SUM(K:K)', `SUM(${newCase}:${newCase})`);
+    if (newPack !== 'L') xml = xml.replaceAll('SUM(L:L)', `SUM(${newPack}:${newPack})`);
+    if (newPiece !== 'M') xml = xml.replaceAll('SUM(M:M)', `SUM(${newPiece}:${newPiece})`);
+
+    // Remap Row 5+ cells A..S when order changed
+    const orderChanged = config.columns.slice(0, 19).some((c, i) => origLettersById[c.id] !== colLetters[i]);
+    if (orderChanged) {
+      xml = xml.replace(/<row r="([5-9]|[1-9]\d+)"[^>]*>[\s\S]*?<\/row>/g, (rowXml, rowNum) => {
+        const openTag = rowXml.match(/^<row [^>]*>/)[0];
+        const cellMatches = [...rowXml.matchAll(/<c r="([A-Z]+)(\d+)"([\s\S]*?)(?:\/>|<\/c>)/g)];
+        const mapped = [];
+        for (const m of cellMatches) {
+          const [full, colL, rN] = m;
+          const targetCol = oldToNew[colL];
+          if (targetCol) {
+            mapped.push({
+              idx: colLetters.indexOf(targetCol),
+              xml: full.replace(`r="${colL}${rN}"`, `r="${targetCol}${rN}"`),
+            });
+          } else {
+            mapped.push({ idx: 999, xml: full });
+          }
         }
+        mapped.sort((a, b) => a.idx - b.idx);
+        return `${openTag}${mapped.map((x) => x.xml).join('')}</row>`;
       });
-      xml = xml.replace(r4Match[0], r4);
     }
 
     // 3. Expand Product master lookup range in macro formulas if uploaded list exceeds 149 rows

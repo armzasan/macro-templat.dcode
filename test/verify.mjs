@@ -140,4 +140,15 @@ assert.ok(s2Xml.includes('$A$2:$A$181'), 'Product master lookup range expanded t
 const pmXml = await customGinZip.file('xl/worksheets/sheet4.xml').async('string');
 assert.ok(pmXml.includes('BRAND_179'), '180th Product master row written');
 
+// 8. Reordering GIN columns remaps Row 4 headers and rewrites SKU lookup formula reference
+const ginReorder = structuredClone(DEFAULT_GIN_CONFIG);
+const skuIdx = ginReorder.columns.findIndex((c) => c.id === 'sku');
+const [skuCol] = ginReorder.columns.splice(skuIdx, 1);
+ginReorder.columns.unshift(skuCol); // move sku from E to A
+const reorderedGinBytes = await customizeOriginalGinXlsm(ginOrig, ginReorder, []);
+const reorderedZip = await JSZip.loadAsync(reorderedGinBytes);
+const s2Reordered = await reorderedZip.file('xl/worksheets/sheet2.xml').async('string');
+assert.ok(s2Reordered.includes('<c r="A4"') && s2Reordered.includes('รหัสสินค้า'), 'sku moved to A4');
+assert.ok(s2Reordered.includes('$A$5:$A$604'), 'SKU lookup formula rewritten from E to A');
+
 console.log('ALL FORMULA & LAYOUT ASSERTIONS PASSED');

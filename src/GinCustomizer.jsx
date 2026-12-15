@@ -21,6 +21,16 @@ export default function GinCustomizer({ onBack, adminSettings }) {
     });
   };
 
+  const moveColumn = (idx, dir) => {
+    setConfig((prev) => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.columns.length) return prev;
+      const next = [...prev.columns];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, columns: next };
+    });
+  };
+
   const handleExport = async () => {
     setExporting(true);
     try {
@@ -101,8 +111,8 @@ export default function GinCustomizer({ onBack, adminSettings }) {
 
           <section className="card">
             <div className="card-head">
-              <h2>2. ซ่อน/แสดง & แก้ชื่อคอลัมน์ ({visibleCols.length}/19)</h2>
-              <span className="hint">คงพิกัดเดิมเพื่อให้ปุ่ม Macro ต้นฉบับทำงานครบ</span>
+              <h2>2. จัดการคอลัมน์ ({visibleCols.length}/19)</h2>
+              <span className="hint">กด ▲ ▼ เพื่อสลับลำดับ</span>
             </div>
             <div className="col-list">
               {config.columns.map((col, idx) => (
@@ -121,6 +131,19 @@ export default function GinCustomizer({ onBack, adminSettings }) {
                       value={col.label}
                       onChange={(e) => updateColumn(idx, { label: e.target.value })}
                     />
+                    <div className="col-controls">
+                      <button type="button" onClick={() => moveColumn(idx, -1)} disabled={idx === 0} title="เลื่อนขึ้น">
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveColumn(idx, 1)}
+                        disabled={idx === config.columns.length - 1}
+                        title="เลื่อนลง"
+                      >
+                        ▼
+                      </button>
+                    </div>
                   </div>
                   <div className="col-item-meta">
                     <span className={`tag ${col.type === 'formula' ? 'tag-formula' : 'tag-manual'}`}>
