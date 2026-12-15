@@ -3,7 +3,12 @@ import PanaCustomizer from './PanaCustomizer.jsx';
 import GinCustomizer from './GinCustomizer.jsx';
 import StockCustomizer from './StockCustomizer.jsx';
 import GuidePage from './GuidePage.jsx';
-import AdminPanel, { loadAdminSettings, resolveModuleAccess, verifyAdminPassword } from './AdminPanel.jsx';
+import AdminPanel, {
+  loadAdminSettings,
+  resolveAnnouncement,
+  resolveModuleAccess,
+  verifyAdminPassword,
+} from './AdminPanel.jsx';
 
 const MODULES = [
   {
@@ -223,6 +228,26 @@ export default function App() {
     );
   }
 
+  const announcement = resolveAnnouncement(remoteStatus, adminSettings.moduleStatus);
+  const restrictedItems = MODULES.map((m) => {
+    const acc = getAccess(m.id);
+    const isDirect = Boolean(m.downloadFile);
+    if (isDirect && !acc.allowDownload) {
+      return { id: m.id, no: m.no, title: m.title, state: 'ปิดดาวน์โหลดชั่วคราว', note: acc.note };
+    }
+    if (!isDirect && (!acc.allowEdit || !acc.allowDownload)) {
+      const state = !acc.allowEdit && !acc.allowDownload
+        ? 'ปิดปรับปรุงทั้งหมด'
+        : !acc.allowEdit
+          ? 'ปิดเข้าแก้ไขชั่วคราว'
+          : 'เปิดแก้ไขได้ (ปิดดาวน์โหลดชั่วคราว)';
+      return { id: m.id, no: m.no, title: m.title, state, note: acc.note };
+    }
+    return null;
+  }).filter(Boolean);
+  const showCustomNotice = announcement.enabled && (announcement.title || announcement.message);
+  const showNoticeBoard = showCustomNotice || restrictedItems.length > 0;
+
   return (
     <div className="landing-shell">
       <header className="topbar">
@@ -253,6 +278,36 @@ export default function App() {
           <h2>เลือกเครื่องมือออกแบบไฟล์ Excel</h2>
           <p>ปรับแต่ง Layout บนหน้าเว็บ แล้วส่งออกเป็นไฟล์ Excel (.xlsm / .xlsx) ที่สูตรและปุ่มพิมพ์ปรับตามอัตโนมัติ</p>
         </div>
+
+        {showNoticeBoard && (
+          <section className="notice-board" aria-label="ข่าวประกาศจากผู้ดูแลระบบ">
+            <div className="notice-head">
+              <div className="notice-title-wrap">
+                <span className="notice-pill">ประกาศจากผู้ดูแลระบบ</span>
+                <h3>{showCustomNotice && announcement.title ? announcement.title : 'แจ้งสถานะการปรับปรุงระบบ'}</h3>
+              </div>
+              {announcement.updatedAt && (
+                <span className="notice-time">อัปเดตล่าสุด {announcement.updatedAt}</span>
+              )}
+            </div>
+            {showCustomNotice && announcement.message && (
+              <p className="notice-msg">{announcement.message}</p>
+            )}
+            {restrictedItems.length > 0 && (
+              <ul className="notice-list">
+                {restrictedItems.map((item) => (
+                  <li key={item.id}>
+                    <strong>
+                      {item.no} {item.title}
+                    </strong>{' '}
+                    — <span className="notice-state">{item.state}</span>
+                    {item.note ? <span className="notice-reason"> ({item.note})</span> : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         <div className="module-grid">
           {MODULES.map((m) => {

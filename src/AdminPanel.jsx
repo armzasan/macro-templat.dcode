@@ -27,6 +27,17 @@ export function resolveModuleAccess(id, remoteStatus = {}, localStatus = {}) {
   };
 }
 
+export function resolveAnnouncement(remoteStatus = {}, localStatus = {}) {
+  const r = remoteStatus?._announcement || {};
+  const l = localStatus?._announcement || {};
+  return {
+    enabled: l.enabled ?? r.enabled ?? false,
+    title: l.title ?? r.title ?? '',
+    message: l.message ?? r.message ?? '',
+    updatedAt: l.updatedAt ?? r.updatedAt ?? '',
+  };
+}
+
 export async function verifyAdminPassword(input) {
   if (!globalThis.crypto?.subtle) {
     throw new Error('กรุณาเปิดผ่าน https:// หรือ localhost เพื่อเข้าสู่ระบบหลังบ้าน');
@@ -82,6 +93,20 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
   const formulaCols = DEFAULT_COLUMNS.filter((c) => c.type === 'formula');
 
   const getDraftAccess = (id) => resolveModuleAccess(id, remoteStatus, draft.moduleStatus);
+  const draftAnnouncement = resolveAnnouncement(remoteStatus, draft.moduleStatus);
+
+  const updateAnnouncement = (patch) => {
+    setDraft((p) => {
+      const cur = resolveAnnouncement(remoteStatus, p.moduleStatus);
+      return {
+        ...p,
+        moduleStatus: {
+          ...(p.moduleStatus || {}),
+          _announcement: { ...cur, ...patch },
+        },
+      };
+    });
+  };
 
   const updateModuleAccess = (id, patch) => {
     setDraft((p) => {
@@ -104,6 +129,19 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
         ? { allowEdit: acc.allowEdit, allowDownload: acc.allowDownload, note: acc.note }
         : { allowDownload: acc.allowDownload, note: acc.note };
     }
+    const nowStr = new Date().toLocaleString('th-TH', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    out._announcement = {
+      enabled: Boolean(draftAnnouncement.enabled),
+      title: draftAnnouncement.title.trim(),
+      message: draftAnnouncement.message.trim(),
+      updatedAt: nowStr,
+    };
     return out;
   };
 
@@ -551,45 +589,91 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
               </div>
             </section>
 
-            <section className="adm-card">
-              <h2>เผยแพร่ให้ผู้ใช้ทุกคน</h2>
-              <p className="adm-card-sub">
-                กด <strong>บันทึกการตั้งค่า</strong> จะมีผลทันทีบนเครื่องนี้ — หากต้องการให้ผู้ใช้ทุกคนเห็นการเปิด/ปิดนี้
-                ให้กดเผยแพร่ขึ้น GitHub
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <input
-                  type="password"
-                  style={{
-                    width: '100%',
-                    padding: '9px 10px',
-                    fontSize: 13,
-                    border: '1px solid #cbd5e1',
-                    borderRadius: 8,
-                  }}
-                  placeholder="GitHub Token (Contents: Read & Write)"
-                  value={ghToken}
-                  onChange={(e) => setGhToken(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ justifyContent: 'center' }}
-                  disabled={publishing}
-                  onClick={handlePublishToGitHub}
-                >
-                  {publishing ? 'กำลังเผยแพร่...' : 'เผยแพร่ขึ้นเว็บทันที (GitHub)'}
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  style={{ justifyContent: 'center' }}
-                  onClick={handleDownloadStatusJson}
-                >
-                  ดาวน์โหลด module-status.json
-                </button>
-              </div>
-            </section>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <section className="adm-card">
+                <h2>ประกาศข่าวสารหน้าแรก</h2>
+                <p className="adm-card-sub">
+                  แจ้งให้ผู้ใช้ทราบว่ากำลังแก้ไขอะไรอยู่ (โมดูลที่ปิดปรับปรุงจะแสดงรายการให้อัตโนมัติด้วย)
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={draftAnnouncement.enabled}
+                      onChange={(e) => updateAnnouncement({ enabled: e.target.checked })}
+                    />
+                    <strong>แสดงข้อความประกาศบนหน้าแรก</strong>
+                  </label>
+                  <input
+                    type="text"
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      fontSize: 13,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                    }}
+                    placeholder="หัวข้อประกาศ เช่น แจ้งอัปเดตเทมเพลตวันนี้"
+                    value={draftAnnouncement.title}
+                    onChange={(e) => updateAnnouncement({ title: e.target.value })}
+                  />
+                  <textarea
+                    rows={3}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      fontSize: 13,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                      resize: 'vertical',
+                    }}
+                    placeholder="รายละเอียด เช่น กำลังแก้ไขสูตรใบปะหน้า 01 คาดว่าจะเปิดให้ดาวน์โหลดได้เวลา 17:30 น."
+                    value={draftAnnouncement.message}
+                    onChange={(e) => updateAnnouncement({ message: e.target.value })}
+                  />
+                </div>
+              </section>
+
+              <section className="adm-card">
+                <h2>เผยแพร่ให้ผู้ใช้ทุกคน</h2>
+                <p className="adm-card-sub">
+                  กด <strong>บันทึกการตั้งค่า</strong> จะมีผลทันทีบนเครื่องนี้ — หากต้องการให้ผู้ใช้ทุกคนเห็นประกาศและการเปิด/ปิดนี้
+                  ให้กดเผยแพร่ขึ้น GitHub
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <input
+                    type="password"
+                    style={{
+                      width: '100%',
+                      padding: '9px 10px',
+                      fontSize: 13,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                    }}
+                    placeholder="GitHub Token (Contents: Read & Write)"
+                    value={ghToken}
+                    onChange={(e) => setGhToken(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ justifyContent: 'center' }}
+                    disabled={publishing}
+                    onClick={handlePublishToGitHub}
+                  >
+                    {publishing ? 'กำลังเผยแพร่...' : 'เผยแพร่ขึ้นเว็บทันที (GitHub)'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ justifyContent: 'center' }}
+                    onClick={handleDownloadStatusJson}
+                  >
+                    ดาวน์โหลด module-status.json
+                  </button>
+                </div>
+              </section>
+            </div>
           </div>
         ) : selectedMod === 'gin' ? (
           <section className="card">
