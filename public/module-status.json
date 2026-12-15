@@ -5,13 +5,13 @@
     "note": "ปิดชั่วคราว"
   },
   "gin": {
-    "allowEdit": false,
-    "allowDownload": false,
+    "allowEdit": true,
+    "allowDownload": true,
     "note": ""
   },
   "stock": {
-    "allowEdit": false,
-    "allowDownload": false,
+    "allowEdit": true,
+    "allowDownload": true,
     "note": ""
   },
   "billing": {
@@ -26,6 +26,6 @@
     "enabled": true,
     "title": "ปิด ใบเรียง GIn  และ  macro stock",
     "message": "จะอัพเดทในส่วนของ product  sq ให้ ขออภัยในความไม่สะดวก",
-    "updatedAt": "15/12/2569 17:10"
+    "updatedAt": "15/12/2569 17:14"
   }
 }
