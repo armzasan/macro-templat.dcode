@@ -283,55 +283,175 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
     e.target.value = '';
   };
 
+  const activeModMeta = ADMIN_MODULES.find((m) => m.id === selectedMod) || ADMIN_MODULES[0];
+  const openCount = CONTROLLED_MODULES.filter((m) => {
+    const a = getDraftAccess(m.id);
+    return m.hasEditor ? a.allowEdit && a.allowDownload : a.allowDownload;
+  }).length;
+  const closedCount = CONTROLLED_MODULES.filter((m) => {
+    const a = getDraftAccess(m.id);
+    return m.hasEditor ? !a.allowEdit && !a.allowDownload : !a.allowDownload;
+  }).length;
+  const dlOpenCount = CONTROLLED_MODULES.filter((m) => getDraftAccess(m.id).allowDownload).length;
+  const customFormulaCount = Object.keys(draft.formulaOverrides || {}).length;
+
   return (
-    <div className="landing-shell">
-      <header className="topbar">
-        <div className="topbar-left">
-          <button type="button" className="btn btn-ghost" onClick={onBack}>
-            ← หน้าหลัก
-          </button>
-          <h1>หลังบ้าน (Admin) — แก้ไขสูตร & ค่าเริ่มต้น</h1>
+    <div className="adm-shell">
+      <aside className="adm-side">
+        <div className="adm-brand">
+          <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="DCODE" />
+          <div>
+            <strong>DCODE Admin</strong>
+            <span>จัดการระบบเทมเพลต</span>
+          </div>
         </div>
-        <div className="topbar-actions">
-          <button type="button" className="btn btn-secondary" onClick={handleExportJson}>
-            ส่งออก JSON
-          </button>
-          <label className="btn btn-secondary">
-            นำเข้า JSON
-            <input type="file" accept=".json" onChange={handleImportJson} hidden />
-          </label>
-          <button type="button" className="btn btn-ghost" onClick={handleResetAll}>
-            รีเซ็ตสูตรเดิม
-          </button>
-          <button type="button" className="btn btn-primary" onClick={handleSave}>
-            บันทึกการตั้งค่า
-          </button>
-        </div>
-      </header>
 
-      {savedMsg && <div className="import-bar">{savedMsg}</div>}
-
-      <main className="landing-main" style={{ maxWidth: 1040 }}>
-        <div className="tabs" style={{ marginBottom: 16 }}>
-          {ADMIN_MODULES.map((m) => (
+        <div className="adm-nav-sec">เมนูหลัก</div>
+        {ADMIN_MODULES.map((m) => {
+          const ctrl = CONTROLLED_MODULES.find((c) => c.id === m.id);
+          const acc = ctrl ? getDraftAccess(m.id) : null;
+          const isClosed = ctrl && (ctrl.hasEditor ? !acc.allowEdit && !acc.allowDownload : !acc.allowDownload);
+          return (
             <button
               key={m.id}
               type="button"
-              className={selectedMod === m.id ? 'active' : ''}
+              className={`adm-nav-btn ${selectedMod === m.id ? 'active' : ''}`}
               onClick={() => setSelectedMod(m.id)}
             >
-              {m.label}
+              <span>{m.label}</span>
+              {ctrl && (
+                <span
+                  className="adm-nav-dot"
+                  title={isClosed ? 'ปิดปรับปรุง' : 'เปิดใช้งาน'}
+                  style={{ background: isClosed ? '#ef4444' : '#22c55e' }}
+                />
+              )}
             </button>
-          ))}
+          );
+        })}
+
+        <div className="adm-nav-sec">เครื่องมือไฟล์</div>
+        <button type="button" className="adm-nav-btn" onClick={handleExportJson}>
+          ส่งออกตั้งค่า (JSON)
+        </button>
+        <label className="adm-nav-btn" style={{ margin: 0 }}>
+          นำเข้าตั้งค่า (JSON)
+          <input type="file" accept=".json" onChange={handleImportJson} hidden />
+        </label>
+        <button type="button" className="adm-nav-btn" onClick={handleResetAll}>
+          รีเซ็ตค่าเริ่มต้น
+        </button>
+
+        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #eef2f7' }}>
+          <button type="button" className="adm-nav-btn" onClick={onBack}>
+            ← กลับหน้าหลัก
+          </button>
+        </div>
+      </aside>
+
+      <main className="adm-main">
+        <div className="adm-topbar">
+          <div className="adm-crumb">
+            Admin / <strong>{activeModMeta.label}</strong>
+          </div>
+          <div className="topbar-actions">
+            <button type="button" className="btn btn-primary" onClick={handleSave}>
+              บันทึกการตั้งค่า
+            </button>
+          </div>
         </div>
 
-        {selectedMod === 'access' ? (
-          <>
-            <section className="card" style={{ marginBottom: 16 }}>
-              <div className="card-head">
-                <h2>ควบคุมการเข้าถึงและดาวน์โหลดแต่ละโมดูล</h2>
-                <span className="hint">สั่งปิดชั่วคราวระหว่างที่คุณกำลังแก้ไขไฟล์ หรือเปิดเฉพาะแก้ไขโดยปิดดาวน์โหลด</span>
+        {savedMsg && (
+          <div className="import-bar" style={{ borderRadius: 10, marginBottom: 16 }}>
+            {savedMsg}
+          </div>
+        )}
+
+        <div className="adm-head">
+          <h1>{selectedMod === 'access' ? 'Admin Dashboard' : activeModMeta.label}</h1>
+          <p>
+            {selectedMod === 'access'
+              ? 'ภาพรวมสถานะโมดูลทั้งหมด ควบคุมการเข้าแก้ไข / ดาวน์โหลด และเผยแพร่ขึ้นเว็บ'
+              : 'ปรับแต่งสูตร ฐานข้อมูล และค่าเริ่มต้นของโมดูล'}
+          </p>
+        </div>
+
+        {selectedMod === 'access' && (
+          <div className="adm-kpi-grid">
+            <div className="adm-kpi">
+              <div className="adm-kpi-top">
+                <div>
+                  <div className="adm-kpi-label">โมดูลทั้งหมด</div>
+                  <div className="adm-kpi-val">{CONTROLLED_MODULES.length}</div>
+                </div>
+                <div className="adm-kpi-icon">05</div>
               </div>
+              <div className="adm-kpi-foot">
+                <span className="ok">เปิดปกติ {openCount}</span>
+                {closedCount > 0 && (
+                  <>
+                    {' · '}
+                    <span className="warn">ปิดปรับปรุง {closedCount}</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="adm-kpi">
+              <div className="adm-kpi-top">
+                <div>
+                  <div className="adm-kpi-label">เปิดให้ดาวน์โหลด</div>
+                  <div className="adm-kpi-val">
+                    {dlOpenCount}/{CONTROLLED_MODULES.length}
+                  </div>
+                </div>
+                <div className="adm-kpi-icon">↓</div>
+              </div>
+              <div className="adm-kpi-foot">
+                {dlOpenCount === CONTROLLED_MODULES.length ? (
+                  <span className="ok">ดาวน์โหลดได้ครบทุกโมดูล</span>
+                ) : (
+                  <span className="warn">ปิดดาวน์โหลด {CONTROLLED_MODULES.length - dlOpenCount} โมดูล</span>
+                )}
+              </div>
+            </div>
+
+            <div className="adm-kpi">
+              <div className="adm-kpi-top">
+                <div>
+                  <div className="adm-kpi-label">สูตรที่ปรับแต่ง (pana)</div>
+                  <div className="adm-kpi-val">{customFormulaCount}</div>
+                </div>
+                <div className="adm-kpi-icon">fx</div>
+              </div>
+              <div className="adm-kpi-foot">
+                {customFormulaCount > 0 ? 'มีสูตรที่แก้ไขจากต้นฉบับ' : 'ใช้สูตรมาตรฐานทั้งหมด'}
+              </div>
+            </div>
+
+            <div className="adm-kpi">
+              <div className="adm-kpi-top">
+                <div>
+                  <div className="adm-kpi-label">ฐานข้อมูลหลังบ้าน</div>
+                  <div className="adm-kpi-val">{draft.ginProductMaster?.length || 149}</div>
+                </div>
+                <div className="adm-kpi-icon">DB</div>
+              </div>
+              <div className="adm-kpi-foot">
+                GIN Master · Stock Seq:{' '}
+                <span className="ok">{draft.stockProductSequence ? 'อัปเดตแล้ว' : 'ต้นฉบับ'}</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {selectedMod === 'access' ? (
+          <div className="adm-split">
+            <section className="adm-card">
+              <h2>ควบคุมเปิด / ปิดแต่ละโมดูล</h2>
+              <p className="adm-card-sub">
+                สั่งปิดชั่วคราวระหว่างที่คุณกำลังแก้ไขไฟล์ หรือเปิดเฉพาะแก้ไขโดยปิดปุ่มดาวน์โหลด
+              </p>
 
               <div className="col-list" style={{ gap: 10 }}>
                 {CONTROLLED_MODULES.map((m) => {
@@ -344,7 +464,7 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                       style={{
                         padding: 12,
                         background: isFullyClosed ? '#fef2f2' : '#fff',
-                        borderColor: isFullyClosed ? '#fecaca' : '#cbd5e1',
+                        borderColor: isFullyClosed ? '#fecaca' : '#e2e8f0',
                       }}
                     >
                       <div
@@ -352,7 +472,7 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          gap: 12,
+                          gap: 10,
                           flexWrap: 'wrap',
                         }}
                       >
@@ -373,29 +493,29 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                           </span>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                           {m.hasEditor && (
-                            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
                               <input
                                 type="checkbox"
                                 checked={acc.allowEdit}
                                 onChange={(e) => updateModuleAccess(m.id, { allowEdit: e.target.checked })}
                               />
-                              <span>เปิดให้เข้าแก้ไข</span>
+                              <span>เปิดแก้ไข</span>
                             </label>
                           )}
-                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, cursor: 'pointer' }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, cursor: 'pointer' }}>
                             <input
                               type="checkbox"
                               checked={acc.allowDownload}
                               onChange={(e) => updateModuleAccess(m.id, { allowDownload: e.target.checked })}
                             />
-                            <span>เปิดให้ดาวน์โหลด</span>
+                            <span>เปิดดาวน์โหลด</span>
                           </label>
                           <button
                             type="button"
                             className={isFullyClosed ? 'btn btn-primary' : 'btn btn-secondary'}
-                            style={{ height: 34, padding: '0 12px', fontSize: 13 }}
+                            style={{ minHeight: 32, padding: '4px 10px', fontSize: 12 }}
                             onClick={() =>
                               updateModuleAccess(
                                 m.id,
@@ -405,7 +525,7 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                               )
                             }
                           >
-                            {isFullyClosed ? 'เปิดทั้งหมด' : 'ปิดทั้งหมด (ปรับปรุง)'}
+                            {isFullyClosed ? 'เปิดทั้งหมด' : 'ปิดทั้งหมด'}
                           </button>
                         </div>
                       </div>
@@ -431,41 +551,46 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
               </div>
             </section>
 
-            <section className="card">
-              <h2>เผยแพร่สถานะเปิด/ปิดให้ผู้ใช้ทุกคน (GitHub Pages)</h2>
-              <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-                กด <strong>บันทึกการตั้งค่า</strong> ด้านบนจะมีผลทันทีบนเครื่องนี้ (สำหรับทดสอบ) — หากต้องการให้{' '}
-                <strong>ผู้ใช้ทุกคนบนเว็บ</strong> เห็นการเปิด/ปิดนี้ ให้กดเผยแพร่ขึ้น GitHub หรือดาวน์โหลดไฟล์{' '}
-                <code>module-status.json</code> ไปวางแทนใน <code>public/module-status.json</code>
+            <section className="adm-card">
+              <h2>เผยแพร่ให้ผู้ใช้ทุกคน</h2>
+              <p className="adm-card-sub">
+                กด <strong>บันทึกการตั้งค่า</strong> จะมีผลทันทีบนเครื่องนี้ — หากต้องการให้ผู้ใช้ทุกคนเห็นการเปิด/ปิดนี้
+                ให้กดเผยแพร่ขึ้น GitHub
               </p>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <input
                   type="password"
                   style={{
-                    flex: '1 1 260px',
-                    padding: '8px 10px',
+                    width: '100%',
+                    padding: '9px 10px',
                     fontSize: 13,
                     border: '1px solid #cbd5e1',
-                    borderRadius: 6,
+                    borderRadius: 8,
                   }}
-                  placeholder="GitHub Personal Access Token (เก็บเฉพาะเครื่องนี้)"
+                  placeholder="GitHub Token (Contents: Read & Write)"
                   value={ghToken}
                   onChange={(e) => setGhToken(e.target.value)}
                 />
                 <button
                   type="button"
                   className="btn btn-primary"
+                  style={{ justifyContent: 'center' }}
                   disabled={publishing}
                   onClick={handlePublishToGitHub}
                 >
                   {publishing ? 'กำลังเผยแพร่...' : 'เผยแพร่ขึ้นเว็บทันที (GitHub)'}
                 </button>
-                <button type="button" className="btn btn-secondary" onClick={handleDownloadStatusJson}>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  style={{ justifyContent: 'center' }}
+                  onClick={handleDownloadStatusJson}
+                >
                   ดาวน์โหลด module-status.json
                 </button>
               </div>
             </section>
-          </>
+          </div>
         ) : selectedMod === 'gin' ? (
           <section className="card">
             <h2>ฐานข้อมูล Product master (ใบเรียง GIN)</h2>
