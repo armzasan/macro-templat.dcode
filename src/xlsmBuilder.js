@@ -303,36 +303,29 @@ export async function customizeStockTemplateXlsx(templateBuffer, config) {
   const sheet1 = zip.file('xl/worksheets/sheet1.xml');
   if (sheet1) {
     let xml = await sheet1.async('string');
-    const colLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+    // Write 19-row user column layout into Z1:AD19 so Macro Stock reads it before BuildHeaders clears Sheet1
+    // Z=marker/origCol, AA=enabled(1/0), AB=width, AC=customLabel
+    const layoutRows = config.columns.slice(0, 19);
+    const appendCells = (rowNum, cellsXml) => {
+      const rowRe = new RegExp(`(<row r="${rowNum}"[^>]*>)([\\s\\S]*?)(</row>)`);
+      if (rowRe.test(xml)) {
+        xml = xml.replace(rowRe, `$1$2${cellsXml}$3`);
+      } else {
+        xml = xml.replace('</sheetData>', `<row r="${rowNum}">${cellsXml}</row></sheetData>`);
+      }
+    };
 
-    // 1. Update column widths & hidden state for A..N (cols 1..14)
-    const colEls = config.columns.slice(0, 14).map((c, idx) => {
-      const colNum = idx + 1;
-      const w = Number(c.width) || 12;
-      const hiddenAttr = c.enabled ? '' : ' hidden="1"';
-      return `<col min="${colNum}" max="${colNum}" width="${w}" customWidth="1"${hiddenAttr}/>`;
+    // Row 1 marker in Z1 + rows 2..20 hold the 19 column specs in Z..AC
+    appendCells(1, '<c r="Z1" t="inlineStr"><is><t>StockLayout (auto)</t></is></c>');
+    layoutRows.forEach((c, idx) => {
+      const rNum = idx + 2;
+      const cellsXml =
+        `<c r="Z${rNum}"><v>${Number(c.origCol) || idx + 1}</v></c>` +
+        `<c r="AA${rNum}"><v>${c.enabled ? 1 : 0}</v></c>` +
+        `<c r="AB${rNum}"><v>${Number(c.width) || 12}</v></c>` +
+        `<c r="AC${rNum}" t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`;
+      appendCells(rNum, cellsXml);
     });
-    xml = xml.replace(/<cols>[\s\S]*?<\/cols>/, `<cols>${colEls.join('')}</cols>`);
-
-    // 2. Update Row 1 headers A1..N1 keeping original cell styles
-    const r1Match = xml.match(/<row r="1"[^>]*>[\s\S]*?<\/row>/);
-    if (r1Match) {
-      let r1 = r1Match[0];
-      config.columns.slice(0, 14).forEach((c, idx) => {
-        const addr = `${colLetters[idx]}1`;
-        const cellRe = new RegExp(`<c r="${addr}"([^>]*)>[\\s\\S]*?<\\/c>`);
-        const m = r1.match(cellRe);
-        if (m) {
-          const sm = m[1].match(/s="[^"]+"/);
-          const styleAttr = sm ? ` ${sm[0]}` : '';
-          r1 = r1.replace(
-            cellRe,
-            `<c r="${addr}"${styleAttr} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`,
-          );
-        }
-      });
-      xml = xml.replace(r1Match[0], r1);
-    }
 
     zip.file('xl/worksheets/sheet1.xml', xml);
   }

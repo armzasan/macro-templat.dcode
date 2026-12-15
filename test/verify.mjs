@@ -153,15 +153,16 @@ assert.ok(s2Reordered.includes('$A$5:$A$604'), 'SKU lookup formula rewritten fro
 assert.ok(s2Reordered.includes('r="AB1"') && s2Reordered.includes('MacroConfig (auto)'), 'MacroConfig written to AB1');
 assert.ok(s2Reordered.includes('<c r="AB2" t="inlineStr"><is><t>A</t></is></c>'), 'AB2 records new SKU col A');
 
-// 9. Module 03: Customizing Stock Template in LE.xlsx hides col & renames header while keeping styles
+// 9. Module 03: Customizing Stock Template in LE.xlsx writes 19-col StockLayout (auto) into Z1:AC20
 const stockOrig = await fs.readFile('./public/stock/template_in_le.xlsx');
 const stockCfg = structuredClone(DEFAULT_STOCK_CONFIG);
-stockCfg.columns[6].enabled = false; // hide PO Qty (G)
-stockCfg.columns[2].label = 'ชื่อสินค้า LE'; // rename C1
+stockCfg.columns[9].enabled = false; // hide PO Qty
+stockCfg.columns[3].label = 'ชื่อสินค้า LE'; // rename Article Description
 const stockBytes = await customizeStockTemplateXlsx(stockOrig, stockCfg);
 const stockZip = await JSZip.loadAsync(stockBytes);
 const stXml = await stockZip.file('xl/worksheets/sheet1.xml').async('string');
-assert.ok(stXml.includes('min="7" max="7"') && stXml.includes('hidden="1"'), 'col G hidden');
-assert.ok(stXml.includes('ชื่อสินค้า LE'), 'col C header renamed');
+assert.ok(stXml.includes('r="Z1"') && stXml.includes('StockLayout (auto)'), 'StockLayout marker written');
+assert.ok(stXml.includes('<c r="AA11"><v>0</v></c>'), 'hidden flag written for PO Qty');
+assert.ok(stXml.includes('ชื่อสินค้า LE'), 'custom header label written');
 
 console.log('ALL FORMULA & LAYOUT ASSERTIONS PASSED');

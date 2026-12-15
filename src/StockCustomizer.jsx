@@ -13,9 +13,10 @@ const STOCK_FILES = [
   { url: 'stock/stock_in_dcode.xlsx', name: 'Stock in Dcode.xlsx', required: false },
 ];
 
-export default function StockCustomizer({ onBack }) {
+export default function StockCustomizer({ onBack, adminSettings }) {
   const [config, setConfig] = useState(() => structuredClone(DEFAULT_STOCK_CONFIG));
   const [exporting, setExporting] = useState(false);
+  const customSeq = adminSettings?.stockProductSequence || null;
 
   const visibleCols = useMemo(
     () => config.columns.map((c, i) => ({ ...c, colLetter: colLetter(i + 1) })).filter((c) => c.enabled),
@@ -30,6 +31,16 @@ export default function StockCustomizer({ onBack }) {
     });
   };
 
+  const moveColumn = (idx, dir) => {
+    setConfig((prev) => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.columns.length) return prev;
+      const next = [...prev.columns];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, columns: next };
+    });
+  };
+
   const handleDownloadZip = async () => {
     setExporting(true);
     try {
@@ -38,6 +49,10 @@ export default function StockCustomizer({ onBack }) {
       const filesToPack = STOCK_FILES.filter((f) => f.required || config.includeSampleDaily);
 
       for (const f of filesToPack) {
+        if (f.name === 'Product Sequence HPC.xlsx' && customSeq?.base64) {
+          folder.file(f.name, customSeq.base64, { base64: true });
+          continue;
+        }
         const res = await fetch(`${import.meta.env.BASE_URL}${f.url}`);
         if (!res.ok) throw new Error(`ไม่พบไฟล์ ${f.name}`);
         const buf = await res.arrayBuffer();
@@ -69,7 +84,11 @@ export default function StockCustomizer({ onBack }) {
             </button>
           )}
           <h1>03 Macro Stock</h1>
-          <span className="badge">ชุดไฟล์ครบตามโฟลเดอร์ + ปรับคอลัมน์ Template in LE</span>
+          <span className="badge">
+            {customSeq
+              ? `Product Sequence HPC: อัปเดตจากหลังบ้าน (${customSeq.name})`
+              : 'ชุดไฟล์ครบตามโฟลเดอร์ + ปรับคอลัมน์ผลลัพธ์ 19 คอลัมน์'}
+          </span>
         </div>
         <div className="topbar-actions">
           <button
@@ -101,8 +120,8 @@ export default function StockCustomizer({ onBack }) {
 
           <section className="card">
             <div className="card-head">
-              <h2>2. ตั้งค่าคอลัมน์ Template in LE ({visibleCols.length}/14)</h2>
-              <span className="hint">ซ่อน/แสดง แก้ชื่อ และปรับความกว้าง</span>
+              <h2>2. ตั้งค่าคอลัมน์ผลลัพธ์ ({visibleCols.length}/19)</h2>
+              <span className="hint">ซ่อน/แสดง สลับ ▲ ▼ แก้ชื่อ ปรับกว้าง</span>
             </div>
             <div className="col-list">
               {config.columns.map((col, idx) => (
@@ -120,6 +139,19 @@ export default function StockCustomizer({ onBack }) {
                       value={col.label}
                       onChange={(e) => updateColumn(idx, { label: e.target.value })}
                     />
+                    <div className="col-controls">
+                      <button type="button" onClick={() => moveColumn(idx, -1)} disabled={idx === 0} title="เลื่อนขึ้น">
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveColumn(idx, 1)}
+                        disabled={idx === config.columns.length - 1}
+                        title="เลื่อนลง"
+                      >
+                        ▼
+                      </button>
+                    </div>
                   </div>
                   <div className="col-item-meta">
                     <span className="tag tag-manual">คอลัมน์ {colLetter(idx + 1)}</span>
