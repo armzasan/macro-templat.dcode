@@ -13,7 +13,7 @@ const STOCK_FILES = [
   { url: 'stock/stock_in_dcode.xlsx', name: 'Stock in Dcode.xlsx', required: false },
 ];
 
-export default function StockCustomizer({ onBack, adminSettings }) {
+export default function StockCustomizer({ onBack, adminSettings, allowDownload = true, downloadNote = '' }) {
   const [config, setConfig] = useState(() => structuredClone(DEFAULT_STOCK_CONFIG));
   const [exporting, setExporting] = useState(false);
   const customSeq = adminSettings?.stockProductSequence || null;
@@ -98,11 +98,26 @@ export default function StockCustomizer({ onBack, adminSettings }) {
           >
             รีเซ็ตค่าเริ่มต้น
           </button>
-          <button type="button" className="btn btn-primary" onClick={handleDownloadZip} disabled={exporting}>
-            {exporting ? 'กำลังรวมไฟล์ .zip...' : 'ดาวน์โหลดชุด Macro Stock (.zip)'}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleDownloadZip}
+            disabled={exporting || !allowDownload}
+          >
+            {!allowDownload
+              ? 'ปิดดาวน์โหลดชั่วคราว'
+              : exporting
+                ? 'กำลังรวมไฟล์ .zip...'
+                : 'ดาวน์โหลดชุด Macro Stock (.zip)'}
           </button>
         </div>
       </header>
+
+      {!allowDownload && (
+        <div className="import-bar" style={{ background: '#fef2f2', color: '#991b1b', borderColor: '#fecaca' }}>
+          <span>{downloadNote || 'ผู้ดูแลระบบปิดการดาวน์โหลดชั่วคราว (ยังสามารถปรับแต่งและดูตัวอย่างได้)'}</span>
+        </div>
+      )}
 
       <div className="workspace">
         <aside className="sidebar">

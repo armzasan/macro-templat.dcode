@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG } from './templateConfig.js';
 import { buildWorkbook, computeLayout } from './excelBuilder.js';
 import { packageAsXlsm } from './xlsmBuilder.js';
 
-export default function PanaCustomizer({ onBack, adminSettings }) {
+export default function PanaCustomizer({ onBack, adminSettings, allowDownload = true, downloadNote = '' }) {
   const [config, setConfig] = useState(() => ({
     ...structuredClone(DEFAULT_CONFIG),
     ...(adminSettings?.defaults || {}),
@@ -160,14 +160,34 @@ export default function PanaCustomizer({ onBack, adminSettings }) {
           <button type="button" className="btn btn-ghost" onClick={resetDefault}>
             รีเซ็ตค่าเริ่มต้น
           </button>
-          <button type="button" className="btn btn-secondary" onClick={() => handleExport('xlsx')} disabled={exporting}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleExport('xlsx')}
+            disabled={exporting || !allowDownload}
+          >
             ส่งออก .xlsx
           </button>
-          <button type="button" className="btn btn-primary" onClick={() => handleExport('xlsm')} disabled={exporting}>
-            {exporting ? 'กำลังสร้างไฟล์ .xlsm...' : 'ส่งออกเป็น .xlsm (พร้อมปุ่ม)'}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => handleExport('xlsm')}
+            disabled={exporting || !allowDownload}
+          >
+            {!allowDownload
+              ? 'ปิดดาวน์โหลดชั่วคราว'
+              : exporting
+                ? 'กำลังสร้างไฟล์ .xlsm...'
+                : 'ส่งออกเป็น .xlsm (พร้อมปุ่ม)'}
           </button>
         </div>
       </header>
+
+      {!allowDownload && (
+        <div className="import-bar" style={{ background: '#fef2f2', color: '#991b1b', borderColor: '#fecaca' }}>
+          <span>{downloadNote || 'ผู้ดูแลระบบปิดการดาวน์โหลดชั่วคราว (ยังสามารถปรับแต่งและดูตัวอย่างได้)'}</span>
+        </div>
+      )}
 
       {importStatus && (
         <div className="import-bar">

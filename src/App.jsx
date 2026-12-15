@@ -3,7 +3,7 @@ import PanaCustomizer from './PanaCustomizer.jsx';
 import GinCustomizer from './GinCustomizer.jsx';
 import StockCustomizer from './StockCustomizer.jsx';
 import GuidePage from './GuidePage.jsx';
-import AdminPanel, { loadAdminSettings, verifyAdminPassword } from './AdminPanel.jsx';
+import AdminPanel, { loadAdminSettings, resolveModuleAccess, verifyAdminPassword } from './AdminPanel.jsx';
 
 const MODULES = [
   {
@@ -61,7 +61,19 @@ export default function App() {
   const [route, setRoute] = useState(() => getRouteFromHash());
   const active = route.page;
   const [adminSettings, setAdminSettings] = useState(() => loadAdminSettings());
+  const [remoteStatus, setRemoteStatus] = useState({});
   const [showPinModal, setShowPinModal] = useState(false);
+
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}module-status.json`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && typeof data === 'object') setRemoteStatus(data);
+      })
+      .catch(() => {});
+  }, []);
+
+  const getAccess = (id) => resolveModuleAccess(id, remoteStatus, adminSettings.moduleStatus);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const titleClicks = useRef({ count: 0, timer: null });
@@ -126,16 +138,67 @@ export default function App() {
     navigate('home');
   };
 
+  const renderLocked = (title, note) => (
+    <div className="landing-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          <button type="button" className="btn btn-ghost" onClick={() => navigate('home')}>
+            ← หน้าหลัก
+          </button>
+          <h1>{title}</h1>
+        </div>
+      </header>
+      <main className="landing-main" style={{ maxWidth: 620 }}>
+        <section className="card" style={{ padding: 32, textAlign: 'center', background: '#fff' }}>
+          <h2 style={{ marginBottom: 8 }}>ปิดปรับปรุงชั่วคราว</h2>
+          <p style={{ color: '#475569', marginBottom: 20 }}>
+            {note || 'ผู้ดูแลระบบกำลังปรับปรุงไฟล์และสูตรของโมดูลนี้ กรุณากลับมาใช้งานใหม่อีกครั้ง'}
+          </p>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('home')}>
+            กลับหน้าหลัก
+          </button>
+        </section>
+      </main>
+    </div>
+  );
+
   if (active === 'pana') {
-    return <PanaCustomizer adminSettings={adminSettings} onBack={() => navigate('home')} />;
+    const acc = getAccess('pana');
+    if (!acc.allowEdit) return renderLocked('01 ออกแบบฟอร์มส่งเงิน Excel (ใบปะหน้า)', acc.note);
+    return (
+      <PanaCustomizer
+        adminSettings={adminSettings}
+        allowDownload={acc.allowDownload}
+        downloadNote={acc.note}
+        onBack={() => navigate('home')}
+      />
+    );
   }
 
   if (active === 'gin') {
-    return <GinCustomizer adminSettings={adminSettings} onBack={() => navigate('home')} />;
+    const acc = getAccess('gin');
+    if (!acc.allowEdit) return renderLocked('02 ใบเรียง GIN', acc.note);
+    return (
+      <GinCustomizer
+        adminSettings={adminSettings}
+        allowDownload={acc.allowDownload}
+        downloadNote={acc.note}
+        onBack={() => navigate('home')}
+      />
+    );
   }
 
   if (active === 'stock') {
-    return <StockCustomizer adminSettings={adminSettings} onBack={() => navigate('home')} />;
+    const acc = getAccess('stock');
+    if (!acc.allowEdit) return renderLocked('03 Macro Stock', acc.note);
+    return (
+      <StockCustomizer
+        adminSettings={adminSettings}
+        allowDownload={acc.allowDownload}
+        downloadNote={acc.note}
+        onBack={() => navigate('home')}
+      />
+    );
   }
 
   if (active === 'guide') {
@@ -152,7 +215,9 @@ export default function App() {
     return (
       <AdminPanel
         settings={adminSettings}
+        remoteStatus={remoteStatus}
         onSave={setAdminSettings}
+        onPublishedRemote={setRemoteStatus}
         onBack={leaveAdmin}
       />
     );
@@ -191,8 +256,12 @@ export default function App() {
 
         <div className="module-grid">
           {MODULES.map((m) => {
+            const acc = getAccess(m.id);
+            const isDirectDownload = Boolean(m.downloadFile);
+            const canOpen = m.ready && (isDirectDownload ? acc.allowDownload : acc.allowEdit);
+            const editOnly = !isDirectDownload && acc.allowEdit && !acc.allowDownload;
             const handleClick = () => {
-              if (!m.ready) return;
+              if (!canOpen) return;
               if (m.downloadFile) {
                 const a = document.createElement('a');
                 a.href = `${import.meta.env.BASE_URL}${m.downloadFile}`;
@@ -202,25 +271,37 @@ export default function App() {
               }
               navigate(m.id);
             };
+            const statusText = !canOpen
+              ? 'ปิดปรับปรุง'
+              : editOnly
+                ? 'แก้ไขได้ (ปิดดาวน์โหลด)'
+                : isDirectDownload
+                  ? 'ดาวน์โหลดทันที'
+                  : 'พร้อมใช้งาน';
+            const ctaText = !canOpen
+              ? acc.note || 'กำลังปรับปรุงชั่วคราว'
+              : editOnly
+                ? 'เปิดดู / แก้ไข (ปิดดาวน์โหลด) →'
+                : isDirectDownload
+                  ? 'ดาวน์โหลดไฟล์ (.xlsb) ↓'
+                  : 'เปิดใช้งาน →';
             return (
               <button
                 key={m.id}
                 type="button"
-                className={`module-card ${m.ready ? 'ready' : 'soon'}`}
-                disabled={!m.ready}
+                className={`module-card ${canOpen ? 'ready' : 'soon'}`}
+                disabled={!canOpen}
                 onClick={handleClick}
               >
                 <div className="module-top">
                   <span className="module-no">{m.no}</span>
-                  <span className={`module-status ${m.ready ? 'status-ready' : 'status-soon'}`}>
-                    {m.ready ? (m.downloadFile ? 'ดาวน์โหลดทันที' : 'พร้อมใช้งาน') : 'เร็วๆ นี้'}
+                  <span className={`module-status ${canOpen ? 'status-ready' : 'status-soon'}`}>
+                    {statusText}
                   </span>
                 </div>
                 <h3>{m.title}</h3>
                 <p>{m.desc}</p>
-                <span className="module-cta">
-                  {m.ready ? (m.downloadFile ? 'ดาวน์โหลดไฟล์ (.xlsb) ↓' : 'เปิดใช้งาน →') : 'ยังไม่เปิดใช้งาน'}
-                </span>
+                <span className="module-cta">{ctaText}</span>
               </button>
             );
           })}

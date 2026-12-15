@@ -3,7 +3,7 @@ import { DEFAULT_GIN_CONFIG } from './templateConfig.js';
 import { colLetter } from './excelBuilder.js';
 import { customizeOriginalGinXlsm } from './xlsmBuilder.js';
 
-export default function GinCustomizer({ onBack, adminSettings }) {
+export default function GinCustomizer({ onBack, adminSettings, allowDownload = true, downloadNote = '' }) {
   const [config, setConfig] = useState(() => structuredClone(DEFAULT_GIN_CONFIG));
   const [exporting, setExporting] = useState(false);
   const customPmCount = adminSettings?.ginProductMaster?.length || 0;
@@ -80,11 +80,26 @@ export default function GinCustomizer({ onBack, adminSettings }) {
           >
             รีเซ็ตค่าเริ่มต้น
           </button>
-          <button type="button" className="btn btn-primary" onClick={handleExport} disabled={exporting}>
-            {exporting ? 'กำลังสร้างไฟล์ .xlsm...' : 'ส่งออกเป็น .xlsm (เหมือนต้นฉบับ)'}
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleExport}
+            disabled={exporting || !allowDownload}
+          >
+            {!allowDownload
+              ? 'ปิดดาวน์โหลดชั่วคราว'
+              : exporting
+                ? 'กำลังสร้างไฟล์ .xlsm...'
+                : 'ส่งออกเป็น .xlsm (เหมือนต้นฉบับ)'}
           </button>
         </div>
       </header>
+
+      {!allowDownload && (
+        <div className="import-bar" style={{ background: '#fef2f2', color: '#991b1b', borderColor: '#fecaca' }}>
+          <span>{downloadNote || 'ผู้ดูแลระบบปิดการดาวน์โหลดชั่วคราว (ยังสามารถปรับแต่งและดูตัวอย่างได้)'}</span>
+        </div>
+      )}
 
       <div className="workspace">
         <aside className="sidebar">
