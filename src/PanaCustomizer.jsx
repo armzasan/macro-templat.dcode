@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { DEFAULT_CONFIG } from './templateConfig.js';
-import { buildWorkbook, buildVbaMacro, computeLayout, getSampleFormulas } from './excelBuilder.js';
+import { buildWorkbook, computeLayout } from './excelBuilder.js';
 import { packageAsXlsm } from './xlsmBuilder.js';
 
 export default function PanaCustomizer({ onBack, adminSettings }) {
@@ -15,28 +15,8 @@ export default function PanaCustomizer({ onBack, adminSettings }) {
   const [exporting, setExporting] = useState(false);
   const [activeTab, setActiveTab] = useState('preview');
   const [newColName, setNewColName] = useState('');
-  const [copiedVba, setCopiedVba] = useState(false);
 
   const layout = useMemo(() => computeLayout(config), [config]);
-  const sampleFormulas = useMemo(() => getSampleFormulas(config), [config]);
-  const vbaCode = useMemo(() => buildVbaMacro(config), [config]);
-
-  const handleCopyVba = async () => {
-    const pasteable = vbaCode.replace(/^Attribute VB_Name.*\r?\n/, '');
-    await navigator.clipboard.writeText(pasteable);
-    setCopiedVba(true);
-    setTimeout(() => setCopiedVba(false), 2000);
-  };
-
-  const handleDownloadBas = () => {
-    const blob = new Blob([vbaCode], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `PanaPrint_${config.maxRows}rows.bas`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   const updateColumn = (idx, patch) => {
     setConfig((prev) => {
@@ -441,22 +421,8 @@ export default function PanaCustomizer({ onBack, adminSettings }) {
                 ตัวอย่างสรุปรวม (alldr)
               </button>
             )}
-            <button
-              type="button"
-              className={activeTab === 'formulas' ? 'active' : ''}
-              onClick={() => setActiveTab('formulas')}
-            >
-              ตรวจสอบสูตรที่ปรับตาม Layout
-            </button>
-            <button
-              type="button"
-              className={activeTab === 'vba' ? 'active' : ''}
-              onClick={() => setActiveTab('vba')}
-            >
-              โค้ด Macro ปริ้น A4 (.bas)
-            </button>
             <div className="tab-info">
-              แถวรายการ: 11–{layout.dataEndRow} | แถวรวม: {layout.totalRow} | ตัวช่วย: คอลัมน์ {layout.rowHelperCol}
+              แถวรายการ: 11–{layout.dataEndRow} | แถวรวม: {layout.totalRow}
             </div>
           </div>
 
@@ -546,42 +512,7 @@ export default function PanaCustomizer({ onBack, adminSettings }) {
                 </div>
               </div>
             </div>
-          ) : activeTab === 'vba' ? (
-            <div className="formula-panel">
-              <div className="formula-card">
-                <div className="card-head">
-                  <h3>โค้ด VBA Macro ปริ้น A4 + ล้างยอด (ปรับพิกัดตาม Layout อัตโนมัติ)</h3>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button type="button" className="btn btn-secondary" onClick={handleCopyVba}>
-                      {copiedVba ? 'คัดลอกแล้ว ✓' : 'คัดลอกโค้ด'}
-                    </button>
-                    <button type="button" className="btn btn-primary" onClick={handleDownloadBas}>
-                      ดาวน์โหลด .bas
-                    </button>
-                  </div>
-                </div>
-                <p style={{ fontSize: 13, color: '#475569', margin: '0 0 10px' }}>
-                  วิธีใส่ใน Excel: 1) เปิดไฟล์ <code>.xlsx</code> ที่ส่งออก → Save As เป็น <strong>.xlsb</strong> หรือ <strong>.xlsm</strong>
-                  {' '}2) กด <code>Option+F11</code> (Mac) หรือ <code>Alt+F11</code> (Win) → File → Import File เลือกไฟล์ <code>.bas</code>
-                  {' '}3) สร้างปุ่มแล้ว Assign Macro <code>PrintPana</code> / <code>ClearPayments</code>
-                </p>
-                <pre
-                  style={{
-                    background: '#0f172a',
-                    color: '#e2e8f0',
-                    padding: 14,
-                    borderRadius: 8,
-                    overflowX: 'auto',
-                    fontSize: 12,
-                    lineHeight: 1.5,
-                    margin: 0,
-                  }}
-                >
-                  {vbaCode}
-                </pre>
-              </div>
-            </div>
-          ) : activeTab === 'preview' ? (
+          ) : (
             <div className="sheet-wrapper">
               <div className="sheet-paper">
                 <div className="sheet-title">{config.title || 'แบบฟอร์มการส่งเงิน'}</div>
@@ -718,50 +649,6 @@ export default function PanaCustomizer({ onBack, adminSettings }) {
                     <span>ผู้ตรวจสอบ ..........................................</span>
                   </div>
                 )}
-              </div>
-            </div>
-          ) : (
-            <div className="formula-panel">
-              <div className="formula-card">
-                <h3>พื้นที่พิมพ์และหัวตารางซ้ำ (อัปเดตอัตโนมัติ)</h3>
-                <div className="code-line">
-                  <strong>Print_Area:</strong> <code>{sampleFormulas.printArea}</code>
-                </div>
-                <div className="code-line">
-                  <strong>Print_Titles:</strong> <code>{sampleFormulas.printTitles}</code>
-                </div>
-                <div className="code-line">
-                  <strong>ตัวช่วยดึงแถว ({sampleFormulas.rowHelper.cell}):</strong>{' '}
-                  <code>={sampleFormulas.rowHelper.formula}</code>
-                </div>
-                <div className="code-line">
-                  <strong>คอลัมน์ Dropdown (นอกพื้นที่พิมพ์):</strong>{' '}
-                  <code>
-                    คนขับ={layout.driverListCol}, วันส่ง={layout.dateListCol}, GIN={layout.ginListCol}
-                  </code>
-                </div>
-              </div>
-
-              <div className="formula-card">
-                <h3>สูตรแถวรายการแรก (แถว {layout.dataStartRow})</h3>
-                <table className="formula-table">
-                  <thead>
-                    <tr>
-                      <th>เซลล์</th>
-                      <th>หัวคอลัมน์</th>
-                      <th>สูตร Excel ที่จะเขียนลงไฟล์</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sampleFormulas.rowFormulas.map((item) => (
-                      <tr key={item.cell}>
-                        <td><code>{item.cell}</code></td>
-                        <td>{item.label}</td>
-                        <td><code>{item.formula.startsWith('(') ? item.formula : `=${item.formula}`}</code></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
             </div>
           )}
