@@ -1,17 +1,17 @@
 {
   "pana": {
     "allowEdit": true,
-    "allowDownload": false,
+    "allowDownload": true,
     "note": "ปิดชั่วคราว"
   },
   "gin": {
-    "allowEdit": true,
-    "allowDownload": true,
+    "allowEdit": false,
+    "allowDownload": false,
     "note": ""
   },
   "stock": {
-    "allowEdit": true,
-    "allowDownload": true,
+    "allowEdit": false,
+    "allowDownload": false,
     "note": ""
   },
   "billing": {
@@ -21,5 +21,11 @@
   "dt_discount": {
     "allowDownload": true,
     "note": ""
+  },
+  "_announcement": {
+    "enabled": true,
+    "title": "ปิด ใบเรียง GIn  และ  macro stock",
+    "message": "จะอัพเดทในส่วนของ product  sq ให้ ขออภัยในความไม่สะดวก",
+    "updatedAt": "15/12/2569 17:10"
   }
 }
