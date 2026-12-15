@@ -3,6 +3,7 @@ import PanaCustomizer from './PanaCustomizer.jsx';
 import GinCustomizer from './GinCustomizer.jsx';
 import StockCustomizer from './StockCustomizer.jsx';
 import GuidePage from './GuidePage.jsx';
+import { DT_SITES } from './dtSites.js';
 import AdminPanel, {
   loadAdminSettings,
   resolveAnnouncement,
@@ -72,16 +73,25 @@ export default function App() {
   const [remoteStatus, setRemoteStatus] = useState({});
   const [showPinModal, setShowPinModal] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
+  const [fbSite, setFbSite] = useState('');
+  const [fbSiteFilter, setFbSiteFilter] = useState('');
   const [fbName, setFbName] = useState('');
-  const [fbModule, setFbModule] = useState('ทั่วไป / หน้าเว็บ');
-  const [fbType, setFbType] = useState('แจ้งปัญหา / บัค');
+  const [fbModule, setFbModule] = useState('ขอเพิ่มโมดูลใหม่ / ทั่วไป');
+  const [fbType, setFbType] = useState('ขอเพิ่มโมดูลใหม่');
   const [fbMsg, setFbMsg] = useState('');
+  const [fbImageUrl, setFbImageUrl] = useState('');
   const [fbSending, setFbSending] = useState(false);
   const [fbStatus, setFbStatus] = useState({ type: '', text: '' });
 
+  const filteredSites = fbSiteFilter.trim()
+    ? DT_SITES.filter((s) =>
+        `${s.site} ${s.sap} ${s.name}`.toLowerCase().includes(fbSiteFilter.trim().toLowerCase()),
+      )
+    : DT_SITES;
+
   const handleSendFeedback = async (e) => {
     e.preventDefault();
-    if (!fbMsg.trim()) return;
+    if (!fbSite || !fbMsg.trim()) return;
     setFbSending(true);
     setFbStatus({ type: '', text: '' });
     try {
@@ -90,12 +100,14 @@ export default function App() {
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
           access_key: WEB3FORMS_KEY,
-          subject: `[DCODE Feedback] ${fbType} — ${fbModule}`,
-          from_name: fbName.trim() || 'ผู้ใช้งาน DCODE',
+          subject: `[DCODE Feedback] ${fbSite} | ${fbType} — ${fbModule}`,
+          from_name: fbName.trim() || fbSite,
+          site: fbSite,
           name: fbName.trim() || 'ไม่ระบุชื่อ',
           module: fbModule,
           category: fbType,
           message: fbMsg.trim(),
+          ...(fbImageUrl.trim() ? { image_or_file_link: fbImageUrl.trim() } : {}),
           botcheck: '',
         }),
       });
@@ -103,6 +115,7 @@ export default function App() {
       if (!res.ok || !data.success) throw new Error(data.message || 'ส่งข้อมูลไม่สำเร็จ');
       setFbStatus({ type: 'ok', text: 'ส่งข้อเสนอแนะเรียบร้อยแล้ว ขอบคุณครับ ✓' });
       setFbMsg('');
+      setFbImageUrl('');
       setTimeout(() => {
         setShowFeedback(false);
         setFbStatus({ type: '', text: '' });
@@ -450,23 +463,24 @@ export default function App() {
         <div className="modal-backdrop" onClick={() => !fbSending && setShowFeedback(false)}>
           <form
             className="modal-box"
-            style={{ maxWidth: 480, width: '92vw' }}
+            style={{ maxWidth: 520, width: '94vw', maxHeight: '90vh', overflowY: 'auto' }}
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSendFeedback}
           >
             <h3>ส่งข้อเสนอแนะ / แจ้งปัญหา</h3>
-            <p>แจ้งบัค เสนอแก้ไขสูตร หรือขอเพิ่มไฟล์เทมเพลตใหม่ ส่งตรงถึงผู้ดูแลระบบ</p>
+            <p>เลือกศูนย์จัดจำหน่ายของท่าน พร้อมระบุเรื่องที่ต้องการเพิ่มหรือปรับปรุง</p>
 
             <input
               type="text"
-              placeholder="ชื่อผู้แจ้ง / แผนก (ไม่บังคับ)"
-              value={fbName}
-              onChange={(e) => setFbName(e.target.value)}
+              placeholder="ค้นหารหัสศูนย์หรือชื่อศูนย์ (เช่น 2106 หรือ วงษ์เจริญ)..."
+              value={fbSiteFilter}
+              onChange={(e) => setFbSiteFilter(e.target.value)}
             />
 
             <select
-              value={fbModule}
-              onChange={(e) => setFbModule(e.target.value)}
+              required
+              value={fbSite}
+              onChange={(e) => setFbSite(e.target.value)}
               style={{
                 padding: '10px 12px',
                 border: '1px solid var(--border-input)',
@@ -475,13 +489,24 @@ export default function App() {
                 background: '#fff',
               }}
             >
-              <option value="ทั่วไป / หน้าเว็บ">ทั่วไป / หน้าเว็บ</option>
-              {allModules.map((m) => (
-                <option key={m.id} value={`${m.no} ${m.title}`}>
-                  {m.no} {m.title}
-                </option>
-              ))}
+              <option value="">-- เลือกศูนย์จัดจำหน่าย (จำเป็น) --</option>
+              <option value="HQ / สำนักงานใหญ่">HQ / สำนักงานใหญ่</option>
+              {filteredSites.map((s) => {
+                const label = `${s.site} — ${s.name}`;
+                return (
+                  <option key={s.site} value={`${label} (SAP ${s.sap})`}>
+                    {label}
+                  </option>
+                );
+              })}
             </select>
+
+            <input
+              type="text"
+              placeholder="ชื่อผู้แจ้ง / เบอร์ติดต่อ (ไม่บังคับ)"
+              value={fbName}
+              onChange={(e) => setFbName(e.target.value)}
+            />
 
             <select
               value={fbType}
@@ -494,15 +519,35 @@ export default function App() {
                 background: '#fff',
               }}
             >
-              <option value="แจ้งปัญหา / บัค">แจ้งปัญหา / บัค</option>
-              <option value="เสนอปรับปรุงเพิ่มเติม">เสนอปรับปรุงเพิ่มเติม</option>
+              <option value="ขอเพิ่มโมดูลใหม่">ขอเพิ่มโมดูล / เทมเพลตใหม่</option>
+              <option value="ขอปรับปรุง / แก้ไขส่วนเดิม">ขอปรับปรุง / แก้ไขโมดูลเดิม</option>
+              <option value="แจ้งปัญหา / บัค">แจ้งปัญหา / บัคการใช้งาน</option>
               <option value="สอบถามการใช้งาน">สอบถามการใช้งาน</option>
+            </select>
+
+            <select
+              value={fbModule}
+              onChange={(e) => setFbModule(e.target.value)}
+              style={{
+                padding: '10px 12px',
+                border: '1px solid var(--border-input)',
+                borderRadius: 8,
+                fontSize: 15,
+                background: '#fff',
+              }}
+            >
+              <option value="ขอเพิ่มโมดูลใหม่ / ทั่วไป">ขอเพิ่มโมดูลใหม่ / ทั่วไป</option>
+              {allModules.map((m) => (
+                <option key={m.id} value={`${m.no} ${m.title}`}>
+                  {m.no} {m.title}
+                </option>
+              ))}
             </select>
 
             <textarea
               rows={4}
               required
-              placeholder="พิมพ์รายละเอียดปัญหาหรือข้อเสนอแนะ..."
+              placeholder="พิมพ์รายละเอียดที่ต้องการให้เพิ่ม ปรับปรุง หรือปัญหาที่พบ..."
               value={fbMsg}
               onChange={(e) => setFbMsg(e.target.value)}
               style={{
@@ -513,6 +558,13 @@ export default function App() {
                 fontFamily: 'inherit',
                 resize: 'vertical',
               }}
+            />
+
+            <input
+              type="url"
+              placeholder="ลิงก์รูปภาพ / ไฟล์ตัวอย่าง เช่น Google Drive (ไม่บังคับ)"
+              value={fbImageUrl}
+              onChange={(e) => setFbImageUrl(e.target.value)}
             />
 
             {fbStatus.text && (
@@ -536,7 +588,11 @@ export default function App() {
               >
                 ปิด
               </button>
-              <button type="submit" className="btn btn-primary" disabled={fbSending || !fbMsg.trim()}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={fbSending || !fbSite || !fbMsg.trim()}
+              >
                 {fbSending ? 'กำลังส่ง...' : 'ส่งข้อเสนอแนะ'}
               </button>
             </div>
