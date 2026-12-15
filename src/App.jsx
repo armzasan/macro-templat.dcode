@@ -279,7 +279,7 @@ export default function App() {
           <p>ปรับแต่ง Layout บนหน้าเว็บ แล้วส่งออกเป็นไฟล์ Excel (.xlsm / .xlsx) ที่สูตรและปุ่มพิมพ์ปรับตามอัตโนมัติ</p>
         </div>
 
-        {showNoticeBoard && (
+        {showNoticeBoard ? (
           <section className="notice-board" aria-label="ข่าวประกาศจากผู้ดูแลระบบ">
             <div className="notice-head">
               <div className="notice-title-wrap">
@@ -306,6 +306,24 @@ export default function App() {
                 ))}
               </ul>
             )}
+          </section>
+        ) : (
+          <section className="notice-board notice-ok" aria-label="สถานะระบบ">
+            <div className="notice-head" style={{ marginBottom: 2 }}>
+              <div className="notice-title-wrap">
+                <span className="notice-pill notice-pill-ok">
+                  <span className="notice-pulse" aria-hidden="true" />
+                  สถานะระบบปกติ
+                </span>
+                <h3>ทุกไฟล์พร้อมใช้งานตามปกติ</h3>
+              </div>
+              {announcement.updatedAt && (
+                <span className="notice-time notice-time-ok">อัปเดตล่าสุด {announcement.updatedAt}</span>
+              )}
+            </div>
+            <p className="notice-msg notice-msg-ok" style={{ marginBottom: 0 }}>
+              สามารถเข้าปรับแต่งและดาวน์โหลดเทมเพลตได้ครบทั้ง {MODULES.length} โมดูล
+            </p>
           </section>
         )}
 
