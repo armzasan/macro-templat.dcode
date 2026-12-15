@@ -36,6 +36,15 @@ const MODULES = [
     downloadFile: 'billing_template.xlsb',
     downloadName: 'เทมเพตวางบิล.xlsb',
   },
+  {
+    id: 'dt_discount',
+    no: '05',
+    title: 'Macro DT Discount V2.3.1',
+    desc: 'ดาวน์โหลดไฟล์ Macro_DT_Discount_V2.3.1.xlsb พร้อมใช้งานใน Excel ทันที',
+    ready: true,
+    downloadFile: 'dt_discount_template.xlsb',
+    downloadName: 'Macro_DT_Discount_V2.3.1.xlsb',
+  },
 ];
 
 function getRouteFromHash() {
@@ -165,7 +174,7 @@ export default function App() {
             </h1>
             <div className="brand-sub">ระบบออกแบบและดาวน์โหลดเทมเพลต Excel</div>
           </div>
-          <span className="badge">4 โมดูลหลัก</span>
+          <span className="badge">{MODULES.length} โมดูลหลัก</span>
         </div>
         <div className="topbar-actions">
           <button type="button" className="btn btn-secondary" onClick={() => navigate('guide')}>

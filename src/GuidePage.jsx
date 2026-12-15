@@ -40,6 +40,16 @@ export const GUIDE_SECTIONS = [
       '(รอรายละเอียดสไลด์คู่มือการใช้งานเพิ่มเติม)',
     ],
   },
+  {
+    id: 'dt_discount',
+    no: '05',
+    title: 'Macro DT Discount V2.3.1',
+    summary: 'วิธีดาวน์โหลดและใช้งานไฟล์ Macro_DT_Discount_V2.3.1.xlsb',
+    steps: [
+      'กดที่การ์ด 05 Macro DT Discount V2.3.1 บนหน้าหลักเพื่อดาวน์โหลดไฟล์ Macro_DT_Discount_V2.3.1.xlsb',
+      '(รอรายละเอียดสไลด์คู่มือการใช้งานเพิ่มเติม)',
+    ],
+  },
 ];
 
 export default function GuidePage({ sectionId, onSelectSection, onBack }) {
