@@ -76,3 +76,25 @@ export const DEFAULT_GIN_CONFIG = {
   orientation: 'landscape',
   columns: DEFAULT_GIN_COLUMNS.map((c) => ({ ...c })),
 };
+
+export const DEFAULT_STOCK_COLUMNS = [
+  { id: 'storageLoc', label: 'Storage Location', width: 12, enabled: true, sample: 'Sound Stock' },
+  { id: 'articleNo', label: 'Article No', width: 11, enabled: true, sample: '64766471' },
+  { id: 'articleDesc', label: 'Article Description', width: 42, enabled: true, sample: 'OMO PLUS WHITE 20B 6X6X200G' },
+  { id: 'packsize', label: 'Packsize', width: 9, enabled: true, sample: '6' },
+  { id: 'stockQty', label: 'Stock Quantity (CS/SH/PC)', width: 14, enabled: true, sample: '12-0-0' },
+  { id: 'stockVal', label: 'Stock Value', width: 12, enabled: true, sample: '4,428.00' },
+  { id: 'poQty', label: 'PO Qty', width: 9, enabled: true, sample: '0' },
+  { id: 'openSo', label: 'Open SO Quantity', width: 16, enabled: true, sample: '0' },
+  { id: 'balanceQty', label: 'Balance Quantity', width: 12, enabled: true, sample: '12-0-0' },
+  { id: 'mapCs', label: 'MOVING AVERAGE PRICE(CS)', width: 14, enabled: true, sample: '369.00' },
+  { id: 'status', label: 'Status', width: 9, enabled: true, sample: 'Active' },
+  { id: 'catDesc', label: 'CATEGORY DESC', width: 28, enabled: true, sample: 'FABRIC CLEANING' },
+  { id: 'prodStatus', label: 'Product Status', width: 16, enabled: true, sample: 'Active' },
+  { id: 'mapStatus', label: 'Mapp / Un-mapp', width: 16, enabled: true, sample: 'Mapped' },
+];
+
+export const DEFAULT_STOCK_CONFIG = {
+  includeSampleDaily: true,
+  columns: DEFAULT_STOCK_COLUMNS.map((c) => ({ ...c })),
+};

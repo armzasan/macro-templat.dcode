@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import PanaCustomizer from './PanaCustomizer.jsx';
 import GinCustomizer from './GinCustomizer.jsx';
+import StockCustomizer from './StockCustomizer.jsx';
 import GuidePage from './GuidePage.jsx';
 import AdminPanel, { loadAdminSettings, verifyAdminPassword } from './AdminPanel.jsx';
 
@@ -23,8 +24,8 @@ const MODULES = [
     id: 'stock',
     no: '03',
     title: 'Macro Stock',
-    desc: 'เทมเพลต Excel + Macro สำหรับจัดการและตรวจนับสต็อกสินค้า',
-    ready: false,
+    desc: 'ตั้งค่าคอลัมน์ Template in LE และดาวน์โหลดชุดไฟล์ Macro Covert stock 8.2 (.zip) ครบทั้งโฟลเดอร์พร้อมรัน Macro',
+    ready: true,
   },
   {
     id: 'billing',
@@ -41,6 +42,7 @@ function getRouteFromHash() {
   const h = window.location.hash;
   if (h === '#pana') return { page: 'pana', sub: null };
   if (h === '#gin') return { page: 'gin', sub: null };
+  if (h === '#stock') return { page: 'stock', sub: null };
   if (h === '#guide') return { page: 'guide', sub: null };
   if (h.startsWith('#guide/')) return { page: 'guide', sub: h.slice('#guide/'.length) };
   return { page: 'home', sub: null };
@@ -121,6 +123,10 @@ export default function App() {
 
   if (active === 'gin') {
     return <GinCustomizer adminSettings={adminSettings} onBack={() => navigate('home')} />;
+  }
+
+  if (active === 'stock') {
+    return <StockCustomizer onBack={() => navigate('home')} />;
   }
 
   if (active === 'guide') {

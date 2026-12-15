@@ -297,3 +297,44 @@ export async function customizeOriginalGinXlsm(
 
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
+
+export async function customizeStockTemplateXlsx(templateBuffer, config) {
+  const zip = await JSZip.loadAsync(templateBuffer);
+  const sheet1 = zip.file('xl/worksheets/sheet1.xml');
+  if (sheet1) {
+    let xml = await sheet1.async('string');
+    const colLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N'];
+
+    // 1. Update column widths & hidden state for A..N (cols 1..14)
+    const colEls = config.columns.slice(0, 14).map((c, idx) => {
+      const colNum = idx + 1;
+      const w = Number(c.width) || 12;
+      const hiddenAttr = c.enabled ? '' : ' hidden="1"';
+      return `<col min="${colNum}" max="${colNum}" width="${w}" customWidth="1"${hiddenAttr}/>`;
+    });
+    xml = xml.replace(/<cols>[\s\S]*?<\/cols>/, `<cols>${colEls.join('')}</cols>`);
+
+    // 2. Update Row 1 headers A1..N1 keeping original cell styles
+    const r1Match = xml.match(/<row r="1"[^>]*>[\s\S]*?<\/row>/);
+    if (r1Match) {
+      let r1 = r1Match[0];
+      config.columns.slice(0, 14).forEach((c, idx) => {
+        const addr = `${colLetters[idx]}1`;
+        const cellRe = new RegExp(`<c r="${addr}"([^>]*)>[\\s\\S]*?<\\/c>`);
+        const m = r1.match(cellRe);
+        if (m) {
+          const sm = m[1].match(/s="[^"]+"/);
+          const styleAttr = sm ? ` ${sm[0]}` : '';
+          r1 = r1.replace(
+            cellRe,
+            `<c r="${addr}"${styleAttr} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`,
+          );
+        }
+      });
+      xml = xml.replace(r1Match[0], r1);
+    }
+
+    zip.file('xl/worksheets/sheet1.xml', xml);
+  }
+  return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}

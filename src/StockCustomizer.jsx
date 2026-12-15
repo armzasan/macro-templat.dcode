@@ -1,0 +1,204 @@
+import React, { useMemo, useState } from 'react';
+import JSZip from 'jszip';
+import { DEFAULT_STOCK_CONFIG } from './templateConfig.js';
+import { colLetter } from './excelBuilder.js';
+import { customizeStockTemplateXlsx } from './xlsmBuilder.js';
+
+const STOCK_FILES = [
+  { url: 'stock/macro_stock_template.xlsb', name: 'Macro Stock Template.xlsb', required: true },
+  { url: 'stock/template_in_le.xlsx', name: 'Template in LE.xlsx', required: true, custom: true },
+  { url: 'stock/list_of_sku_huasuer.xlsx', name: 'List of SKU Huasuer.xlsx', required: true },
+  { url: 'stock/product_sequence_hpc.xlsx', name: 'Product Sequence HPC.xlsx', required: true },
+  { url: 'stock/inventory_summary_listing.xlsx', name: 'Inventory Summary Listing.xlsx', required: false },
+  { url: 'stock/stock_in_dcode.xlsx', name: 'Stock in Dcode.xlsx', required: false },
+];
+
+export default function StockCustomizer({ onBack }) {
+  const [config, setConfig] = useState(() => structuredClone(DEFAULT_STOCK_CONFIG));
+  const [exporting, setExporting] = useState(false);
+
+  const visibleCols = useMemo(
+    () => config.columns.map((c, i) => ({ ...c, colLetter: colLetter(i + 1) })).filter((c) => c.enabled),
+    [config.columns],
+  );
+
+  const updateColumn = (idx, patch) => {
+    setConfig((prev) => {
+      const next = prev.columns.map((c, i) => (i === idx ? { ...c, ...patch } : c));
+      if (!next.some((c) => c.enabled)) return prev;
+      return { ...prev, columns: next };
+    });
+  };
+
+  const handleDownloadZip = async () => {
+    setExporting(true);
+    try {
+      const zip = new JSZip();
+      const folder = zip.folder('Macro Covert stock 8.2');
+      const filesToPack = STOCK_FILES.filter((f) => f.required || config.includeSampleDaily);
+
+      for (const f of filesToPack) {
+        const res = await fetch(`${import.meta.env.BASE_URL}${f.url}`);
+        if (!res.ok) throw new Error(`ไม่พบไฟล์ ${f.name}`);
+        const buf = await res.arrayBuffer();
+        const bytes = f.custom ? await customizeStockTemplateXlsx(buf, config) : new Uint8Array(buf);
+        folder.file(f.name, bytes);
+      }
+
+      const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      const url = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Macro Covert stock 8.2.zip';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`สร้างไฟล์ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-left">
+          {onBack && (
+            <button type="button" className="btn btn-ghost" onClick={onBack}>
+              ← หน้าหลัก
+            </button>
+          )}
+          <h1>03 Macro Stock</h1>
+          <span className="badge">ชุดไฟล์ครบตามโฟลเดอร์ + ปรับคอลัมน์ Template in LE</span>
+        </div>
+        <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => setConfig(structuredClone(DEFAULT_STOCK_CONFIG))}
+          >
+            รีเซ็ตค่าเริ่มต้น
+          </button>
+          <button type="button" className="btn btn-primary" onClick={handleDownloadZip} disabled={exporting}>
+            {exporting ? 'กำลังรวมไฟล์ .zip...' : 'ดาวน์โหลดชุด Macro Stock (.zip)'}
+          </button>
+        </div>
+      </header>
+
+      <div className="workspace">
+        <aside className="sidebar">
+          <section className="card">
+            <h2>1. ไฟล์ในชุดดาวน์โหลด</h2>
+            <label className="check-row">
+              <input
+                type="checkbox"
+                checked={config.includeSampleDaily}
+                onChange={(e) => setConfig((p) => ({ ...p, includeSampleDaily: e.target.checked }))}
+              />
+              <span>แนบไฟล์ตัวอย่างรายวัน (Inventory Summary + Stock in Dcode)</span>
+            </label>
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h2>2. ตั้งค่าคอลัมน์ Template in LE ({visibleCols.length}/14)</h2>
+              <span className="hint">ซ่อน/แสดง แก้ชื่อ และปรับความกว้าง</span>
+            </div>
+            <div className="col-list">
+              {config.columns.map((col, idx) => (
+                <div key={col.id} className={`col-item ${col.enabled ? '' : 'disabled'}`}>
+                  <div className="col-item-top">
+                    <input
+                      type="checkbox"
+                      checked={col.enabled}
+                      onChange={(e) => updateColumn(idx, { enabled: e.target.checked })}
+                    />
+                    <span className="col-letter">{colLetter(idx + 1)}</span>
+                    <input
+                      type="text"
+                      className="col-name-input"
+                      value={col.label}
+                      onChange={(e) => updateColumn(idx, { label: e.target.value })}
+                    />
+                  </div>
+                  <div className="col-item-meta">
+                    <span className="tag tag-manual">คอลัมน์ {colLetter(idx + 1)}</span>
+                    <label className="width-ctrl">
+                      กว้าง
+                      <input
+                        type="number"
+                        min={5}
+                        max={70}
+                        value={col.width}
+                        onChange={(e) => updateColumn(idx, { width: Number(e.target.value) || 12 })}
+                      />
+                    </label>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        </aside>
+
+        <main className="preview-pane">
+          <div className="tabs">
+            <button type="button" className="active">
+              ตัวอย่างคอลัมน์ Template in LE.xlsx
+            </button>
+            <div className="tab-info">
+              รวม {config.includeSampleDaily ? 6 : 4} ไฟล์ในโฟลเดอร์ Macro Covert stock 8.2.zip
+            </div>
+          </div>
+
+          <div className="sheet-wrapper">
+            <div className="sheet-paper">
+              <div className="sheet-title" style={{ textAlign: 'left', marginBottom: 10 }}>
+                Template in LE.xlsx (ไฟล์ผลลัพธ์จาก Macro Stock Template.xlsb)
+              </div>
+              <div className="table-scroll">
+                <table className="excel-table">
+                  <thead>
+                    <tr className="excel-col-letters">
+                      <th className="row-num-col" />
+                      {visibleCols.map((c) => (
+                        <th key={c.id} style={{ minWidth: `${Math.max(c.width * 6, 60)}px` }}>
+                          {c.colLetter}
+                        </th>
+                      ))}
+                    </tr>
+                    <tr className="excel-header-row">
+                      <th className="row-num-col">1</th>
+                      {visibleCols.map((c) => (
+                        <th key={c.id}>{c.label}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="row-num-col">2</td>
+                      {visibleCols.map((c) => (
+                        <td key={c.id}>{c.sample}</td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="formula-card" style={{ marginTop: 16 }}>
+                <h3>รายการไฟล์ที่จะได้ใน Macro Covert stock 8.2.zip (แตกไฟล์แล้วรัน Macro Stock Template.xlsb ได้เลย)</h3>
+                <ul style={{ margin: 0, paddingLeft: 20, fontSize: 13, color: '#334155', lineHeight: 1.8 }}>
+                  {STOCK_FILES.filter((f) => f.required || config.includeSampleDaily).map((f) => (
+                    <li key={f.name}>
+                      <code>{f.name}</code>
+                      {f.custom ? ' — ปรับคอลัมน์ตามที่คุณตั้งค่าด้านซ้าย' : ''}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}
