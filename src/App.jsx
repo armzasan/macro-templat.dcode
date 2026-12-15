@@ -63,12 +63,56 @@ function getRouteFromHash() {
   return { page: 'home', sub: null };
 }
 
+const WEB3FORMS_KEY = '05fef7c6-d3ae-47e7-b519-62a0709bd857';
+
 export default function App() {
   const [route, setRoute] = useState(() => getRouteFromHash());
   const active = route.page;
   const [adminSettings, setAdminSettings] = useState(() => loadAdminSettings());
   const [remoteStatus, setRemoteStatus] = useState({});
   const [showPinModal, setShowPinModal] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [fbName, setFbName] = useState('');
+  const [fbModule, setFbModule] = useState('ทั่วไป / หน้าเว็บ');
+  const [fbType, setFbType] = useState('แจ้งปัญหา / บัค');
+  const [fbMsg, setFbMsg] = useState('');
+  const [fbSending, setFbSending] = useState(false);
+  const [fbStatus, setFbStatus] = useState({ type: '', text: '' });
+
+  const handleSendFeedback = async (e) => {
+    e.preventDefault();
+    if (!fbMsg.trim()) return;
+    setFbSending(true);
+    setFbStatus({ type: '', text: '' });
+    try {
+      const res = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: WEB3FORMS_KEY,
+          subject: `[DCODE Feedback] ${fbType} — ${fbModule}`,
+          from_name: fbName.trim() || 'ผู้ใช้งาน DCODE',
+          name: fbName.trim() || 'ไม่ระบุชื่อ',
+          module: fbModule,
+          category: fbType,
+          message: fbMsg.trim(),
+          botcheck: '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'ส่งข้อมูลไม่สำเร็จ');
+      setFbStatus({ type: 'ok', text: 'ส่งข้อเสนอแนะเรียบร้อยแล้ว ขอบคุณครับ ✓' });
+      setFbMsg('');
+      setTimeout(() => {
+        setShowFeedback(false);
+        setFbStatus({ type: '', text: '' });
+      }, 1800);
+    } catch (err) {
+      setFbStatus({ type: 'err', text: `ส่งไม่สำเร็จ: ${err.message}` });
+    } finally {
+      setFbSending(false);
+    }
+  };
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}module-status.json`, { cache: 'no-store' })
@@ -277,6 +321,16 @@ export default function App() {
           <span className="badge">{allModules.length} โมดูลหลัก</span>
         </div>
         <div className="topbar-actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setFbStatus({ type: '', text: '' });
+              setShowFeedback(true);
+            }}
+          >
+            ส่งข้อเสนอแนะ / แจ้งปัญหา
+          </button>
           <button type="button" className="btn btn-secondary" onClick={() => navigate('guide')}>
             คู่มือการใช้งาน
           </button>
@@ -391,6 +445,104 @@ export default function App() {
           })}
         </div>
       </main>
+
+      {showFeedback && (
+        <div className="modal-backdrop" onClick={() => !fbSending && setShowFeedback(false)}>
+          <form
+            className="modal-box"
+            style={{ maxWidth: 480, width: '92vw' }}
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleSendFeedback}
+          >
+            <h3>ส่งข้อเสนอแนะ / แจ้งปัญหา</h3>
+            <p>แจ้งบัค เสนอแก้ไขสูตร หรือขอเพิ่มไฟล์เทมเพลตใหม่ ส่งตรงถึงผู้ดูแลระบบ</p>
+
+            <input
+              type="text"
+              placeholder="ชื่อผู้แจ้ง / แผนก (ไม่บังคับ)"
+              value={fbName}
+              onChange={(e) => setFbName(e.target.value)}
+            />
+
+            <select
+              value={fbModule}
+              onChange={(e) => setFbModule(e.target.value)}
+              style={{
+                padding: '10px 12px',
+                border: '1px solid var(--border-input)',
+                borderRadius: 8,
+                fontSize: 15,
+                background: '#fff',
+              }}
+            >
+              <option value="ทั่วไป / หน้าเว็บ">ทั่วไป / หน้าเว็บ</option>
+              {allModules.map((m) => (
+                <option key={m.id} value={`${m.no} ${m.title}`}>
+                  {m.no} {m.title}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={fbType}
+              onChange={(e) => setFbType(e.target.value)}
+              style={{
+                padding: '10px 12px',
+                border: '1px solid var(--border-input)',
+                borderRadius: 8,
+                fontSize: 15,
+                background: '#fff',
+              }}
+            >
+              <option value="แจ้งปัญหา / บัค">แจ้งปัญหา / บัค</option>
+              <option value="เสนอปรับปรุงเพิ่มเติม">เสนอปรับปรุงเพิ่มเติม</option>
+              <option value="สอบถามการใช้งาน">สอบถามการใช้งาน</option>
+            </select>
+
+            <textarea
+              rows={4}
+              required
+              placeholder="พิมพ์รายละเอียดปัญหาหรือข้อเสนอแนะ..."
+              value={fbMsg}
+              onChange={(e) => setFbMsg(e.target.value)}
+              style={{
+                padding: '10px 12px',
+                border: '1px solid var(--border-input)',
+                borderRadius: 8,
+                fontSize: 15,
+                fontFamily: 'inherit',
+                resize: 'vertical',
+              }}
+            />
+
+            {fbStatus.text && (
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: fbStatus.type === 'ok' ? '#15803d' : '#dc2626',
+                }}
+              >
+                {fbStatus.text}
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={fbSending}
+                onClick={() => setShowFeedback(false)}
+              >
+                ปิด
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={fbSending || !fbMsg.trim()}>
+                {fbSending ? 'กำลังส่ง...' : 'ส่งข้อเสนอแนะ'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {showPinModal && (
         <div
