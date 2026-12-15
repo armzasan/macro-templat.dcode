@@ -150,5 +150,7 @@ const reorderedZip = await JSZip.loadAsync(reorderedGinBytes);
 const s2Reordered = await reorderedZip.file('xl/worksheets/sheet2.xml').async('string');
 assert.ok(s2Reordered.includes('<c r="A4"') && s2Reordered.includes('รหัสสินค้า'), 'sku moved to A4');
 assert.ok(s2Reordered.includes('$A$5:$A$604'), 'SKU lookup formula rewritten from E to A');
+assert.ok(s2Reordered.includes('r="AB1"') && s2Reordered.includes('MacroConfig (auto)'), 'MacroConfig written to AB1');
+assert.ok(s2Reordered.includes('<c r="AB2" t="inlineStr"><is><t>A</t></is></c>'), 'AB2 records new SKU col A');
 
 console.log('ALL FORMULA & LAYOUT ASSERTIONS PASSED');

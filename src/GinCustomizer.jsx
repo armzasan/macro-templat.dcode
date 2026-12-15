@@ -37,7 +37,9 @@ export default function GinCustomizer({ onBack, adminSettings }) {
       const res = await fetch(`${import.meta.env.BASE_URL}gin_template.xlsm`);
       if (!res.ok) throw new Error('ไม่พบไฟล์ต้นฉบับ gin_template.xlsm');
       const buf = await res.arrayBuffer();
-      const outBytes = await customizeOriginalGinXlsm(buf, config, adminSettings?.ginProductMaster || []);
+      const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject_gin.bin`).catch(() => null);
+      const vbaBuf = vbaRes?.ok ? await vbaRes.arrayBuffer() : null;
+      const outBytes = await customizeOriginalGinXlsm(buf, config, adminSettings?.ginProductMaster || [], vbaBuf);
       const blob = new Blob([outBytes], {
         type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
       });

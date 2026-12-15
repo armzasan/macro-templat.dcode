@@ -132,8 +132,16 @@ function escapeXml(val) {
     .replaceAll('"', '&quot;');
 }
 
-export async function customizeOriginalGinXlsm(templateBuffer, config, adminProductMaster = []) {
+export async function customizeOriginalGinXlsm(
+  templateBuffer,
+  config,
+  adminProductMaster = [],
+  vbaGinBuffer = null,
+) {
   const zip = await JSZip.loadAsync(templateBuffer);
+  if (vbaGinBuffer) {
+    zip.file('xl/vbaProject.bin', vbaGinBuffer);
+  }
   const pmEndRow = Math.max(150, (adminProductMaster?.length || 0) + 1);
   const sheet2 = zip.file('xl/worksheets/sheet2.xml');
   if (sheet2) {
@@ -226,8 +234,40 @@ export async function customizeOriginalGinXlsm(templateBuffer, config, adminProd
       xml = xml.replace(/('Product master'!\$[A-C]\$2:\$[A-C]\$)150\b/g, `$1${pmEndRow}`);
     }
 
-    // 4. Update pageSetup orientation if present
+    // 4. Write MacroConfig (auto) into col AB (rows 1..9) so dynamic VBA follows reordered columns
+    const printableNewIdx = config.columns
+      .slice(0, 19)
+      .map((c, i) => (c.enabled && c.printable ? i : -1))
+      .filter((i) => i >= 0);
+    const lastPrintCol = colLetters[printableNewIdx.length ? printableNewIdx[printableNewIdx.length - 1] : 12];
     const orient = config.orientation === 'portrait' ? 'portrait' : 'landscape';
+    const cfgVals = [
+      'MacroConfig (auto)',
+      newSku,
+      newLetterById.seq || 'A',
+      newLetterById.desc || 'C',
+      newLetterById.bu || 'Q',
+      newLetterById.category || 'R',
+      newLetterById.brand || 'S',
+      lastPrintCol,
+      orient,
+      newLetterById.reason || 'P',
+      newCase,
+      newPack,
+      newPiece,
+    ];
+    cfgVals.forEach((val, idx) => {
+      const rNum = idx + 1;
+      const cellXml = `<c r="AB${rNum}" t="inlineStr"><is><t>${escapeXml(val)}</t></is></c>`;
+      const rowRe = new RegExp(`(<row r="${rNum}"[^>]*>)([\\s\\S]*?)(</row>)`);
+      if (rowRe.test(xml)) {
+        xml = xml.replace(rowRe, `$1$2${cellXml}$3`);
+      } else {
+        xml = xml.replace('</sheetData>', `<row r="${rNum}">${cellXml}</row></sheetData>`);
+      }
+    });
+
+    // 5. Update pageSetup orientation if present
     xml = xml.replace(/(<pageSetup[^>]*\borientation=")[^"]*(")/, `$1${orient}$2`);
 
     zip.file('xl/worksheets/sheet2.xml', xml);
