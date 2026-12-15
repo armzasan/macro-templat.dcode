@@ -30,6 +30,16 @@ export default function StockCustomizer({ onBack }) {
     });
   };
 
+  const moveColumn = (idx, dir) => {
+    setConfig((prev) => {
+      const target = idx + dir;
+      if (target < 0 || target >= prev.columns.length) return prev;
+      const next = [...prev.columns];
+      [next[idx], next[target]] = [next[target], next[idx]];
+      return { ...prev, columns: next };
+    });
+  };
+
   const handleDownloadZip = async () => {
     setExporting(true);
     try {
@@ -101,8 +111,8 @@ export default function StockCustomizer({ onBack }) {
 
           <section className="card">
             <div className="card-head">
-              <h2>2. ตั้งค่าคอลัมน์ Template in LE ({visibleCols.length}/14)</h2>
-              <span className="hint">ซ่อน/แสดง แก้ชื่อ และปรับความกว้าง</span>
+              <h2>2. ตั้งค่าคอลัมน์ผลลัพธ์ ({visibleCols.length}/19)</h2>
+              <span className="hint">ซ่อน/แสดง สลับ ▲ ▼ แก้ชื่อ ปรับกว้าง</span>
             </div>
             <div className="col-list">
               {config.columns.map((col, idx) => (
@@ -120,6 +130,19 @@ export default function StockCustomizer({ onBack }) {
                       value={col.label}
                       onChange={(e) => updateColumn(idx, { label: e.target.value })}
                     />
+                    <div className="col-controls">
+                      <button type="button" onClick={() => moveColumn(idx, -1)} disabled={idx === 0} title="เลื่อนขึ้น">
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveColumn(idx, 1)}
+                        disabled={idx === config.columns.length - 1}
+                        title="เลื่อนลง"
+                      >
+                        ▼
+                      </button>
+                    </div>
                   </div>
                   <div className="col-item-meta">
                     <span className="tag tag-manual">คอลัมน์ {colLetter(idx + 1)}</span>
