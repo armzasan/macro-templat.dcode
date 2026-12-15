@@ -1,7 +1,25 @@
 {
-  "pana": { "allowEdit": true, "allowDownload": true, "note": "" },
-  "gin": { "allowEdit": true, "allowDownload": true, "note": "" },
-  "stock": { "allowEdit": true, "allowDownload": true, "note": "" },
-  "billing": { "allowDownload": true, "note": "" },
-  "dt_discount": { "allowDownload": true, "note": "" }
+  "pana": {
+    "allowEdit": true,
+    "allowDownload": true,
+    "note": "ปิดชั่วคราว"
+  },
+  "gin": {
+    "allowEdit": true,
+    "allowDownload": true,
+    "note": ""
+  },
+  "stock": {
+    "allowEdit": true,
+    "allowDownload": true,
+    "note": ""
+  },
+  "billing": {
+    "allowDownload": true,
+    "note": ""
+  },
+  "dt_discount": {
+    "allowDownload": true,
+    "note": ""
+  }
 }
