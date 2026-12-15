@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import { DEFAULT_CONFIG, DEFAULT_GIN_CONFIG } from '../src/templateConfig.js';
+import { DEFAULT_CONFIG, DEFAULT_GIN_CONFIG, DEFAULT_STOCK_CONFIG } from '../src/templateConfig.js';
 import { buildWorkbook, buildVbaMacro, computeLayout } from '../src/excelBuilder.js';
-import { packageAsXlsm, customizeOriginalGinXlsm } from '../src/xlsmBuilder.js';
+import { packageAsXlsm, customizeOriginalGinXlsm, customizeStockTemplateXlsx } from '../src/xlsmBuilder.js';
 
 // 1. Default layout matches original spec (12 cols A:L, 300 rows, total row 311, helper col P)
 const defaultCfg = { ...structuredClone(DEFAULT_CONFIG), sourceRows: 200 };
@@ -152,5 +152,16 @@ assert.ok(s2Reordered.includes('<c r="A4"') && s2Reordered.includes('รหั�
 assert.ok(s2Reordered.includes('$A$5:$A$604'), 'SKU lookup formula rewritten from E to A');
 assert.ok(s2Reordered.includes('r="AB1"') && s2Reordered.includes('MacroConfig (auto)'), 'MacroConfig written to AB1');
 assert.ok(s2Reordered.includes('<c r="AB2" t="inlineStr"><is><t>A</t></is></c>'), 'AB2 records new SKU col A');
+
+// 9. Module 03: Customizing Stock Template in LE.xlsx hides col & renames header while keeping styles
+const stockOrig = await fs.readFile('./public/stock/template_in_le.xlsx');
+const stockCfg = structuredClone(DEFAULT_STOCK_CONFIG);
+stockCfg.columns[6].enabled = false; // hide PO Qty (G)
+stockCfg.columns[2].label = 'ชื่อสินค้า LE'; // rename C1
+const stockBytes = await customizeStockTemplateXlsx(stockOrig, stockCfg);
+const stockZip = await JSZip.loadAsync(stockBytes);
+const stXml = await stockZip.file('xl/worksheets/sheet1.xml').async('string');
+assert.ok(stXml.includes('min="7" max="7"') && stXml.includes('hidden="1"'), 'col G hidden');
+assert.ok(stXml.includes('ชื่อสินค้า LE'), 'col C header renamed');
 
 console.log('ALL FORMULA & LAYOUT ASSERTIONS PASSED');
