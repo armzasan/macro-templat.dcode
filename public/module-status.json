@@ -1,7 +1,7 @@
 {
   "pana": {
-    "allowEdit": true,
-    "allowDownload": true,
+    "allowEdit": false,
+    "allowDownload": false,
     "note": "ปิดชั่วคราว"
   },
   "gin": {
