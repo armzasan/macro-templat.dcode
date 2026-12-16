@@ -1005,10 +1005,11 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
           </section>
         ) : selectedMod === 'stock' ? (
           <section className="card">
-            <h2>ไฟล์ Product Sequence HPC (Macro Stock)</h2>
+            <h2>ไฟล์ Product Sequence HPC (ใช้ร่วมกันทั้ง 02 ใบเรียง GIN และ 03 Macro Stock)</h2>
             <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-              อัปโหลดไฟล์ <code>Product Sequence HPC.xlsx</code> ตัวใหม่ ระบบจะนำไปแทนที่ในชุด{' '}
-              <code>Macro Covert stock 8.2.zip</code> ที่ผู้ใช้ดาวน์โหลดโดยอัตโนมัติ
+              อัปโหลดไฟล์ <code>Product Sequence HPC.xlsx</code> ตัวใหม่เพียงครั้งเดียว ระบบจะอัปเดตทั้งในชุด{' '}
+              <code>Macro Covert stock 8.2.zip</code> และชีท <code>Product Sequence HPC</code> ของ{' '}
+              <code>02 ใบเรียง GIN</code> ให้อัตโนมัติ (เผยแพร่ขึ้น GitHub ทันทีเมื่อมี Token)
             </p>
             <div
               style={{

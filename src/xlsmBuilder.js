@@ -137,6 +137,7 @@ export async function customizeOriginalGinXlsm(
   config,
   adminProductMaster = [],
   vbaGinBuffer = null,
+  seqRows = null,
 ) {
   const zip = await JSZip.loadAsync(templateBuffer);
   if (vbaGinBuffer) {
@@ -292,6 +293,34 @@ export async function customizeOriginalGinXlsm(
       xml4 = xml4.replace(/<sheetData>[\s\S]*?<\/sheetData>/, `<sheetData>${sheetData}</sheetData>`);
       xml4 = xml4.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:C${allRows.length}"/>`);
       zip.file('xl/worksheets/sheet4.xml', xml4);
+    }
+  }
+
+  // 6. Patch Product Sequence HPC (sheet3.xml) from the shared Product Sequence HPC.xlsx
+  if (seqRows?.length) {
+    const sheet3 = zip.file('xl/worksheets/sheet3.xml');
+    if (sheet3) {
+      let xml3 = await sheet3.async('string');
+      const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
+      const rowXmls = [];
+      for (let i = 0; i < seqRows.length; i++) {
+        const r = seqRows[i];
+        const rowNum = i + 1;
+        let cells = '';
+        for (let ci = 0; ci < cols.length; ci++) {
+          const val = r[ci];
+          if (val === '' || val === null || val === undefined) continue;
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            cells += `<c r="${cols[ci]}${rowNum}"><v>${val}</v></c>`;
+          } else {
+            cells += `<c r="${cols[ci]}${rowNum}" t="inlineStr"><is><t>${escapeXml(val)}</t></is></c>`;
+          }
+        }
+        rowXmls.push(`<row r="${rowNum}">${cells}</row>`);
+      }
+      xml3 = xml3.replace(/<sheetData>[\s\S]*?<\/sheetData>/, `<sheetData>${rowXmls.join('')}</sheetData>`);
+      xml3 = xml3.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:F${seqRows.length}"/>`);
+      zip.file('xl/worksheets/sheet3.xml', xml3);
     }
   }
 

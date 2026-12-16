@@ -129,7 +129,11 @@ const ginCustom = structuredClone(DEFAULT_GIN_CONFIG);
 ginCustom.columns[1].enabled = false; // hide col B
 ginCustom.columns[2].label = 'ชื่อสินค้าใหม่'; // rename col C
 const manyPm = Array.from({ length: 180 }, (_, i) => ['HOME CARE', `CAT_${i}`, `BRAND_${i}`]);
-const customGinBytes = await customizeOriginalGinXlsm(ginOrig, ginCustom, manyPm);
+const sampleSeq = [
+  ['Material', 'Category', 'SubcCategory', 'Brand', 'PackSize', 'Variant'],
+  [99998888, 'CAT_TEST', 'SUB_TEST', 'BRAND_TEST', 'PACK_TEST', 'VAR_TEST'],
+];
+const customGinBytes = await customizeOriginalGinXlsm(ginOrig, ginCustom, manyPm, null, sampleSeq);
 const customGinZip = await JSZip.loadAsync(customGinBytes);
 assert.ok(customGinZip.file('xl/vbaProject.bin'), 'vbaProject.bin preserved');
 assert.ok(customGinZip.file('xl/styles.xml'), 'original styles.xml preserved');
@@ -139,6 +143,8 @@ assert.ok(s2Xml.includes('ชื่อสินค้าใหม่'), 'col C h
 assert.ok(s2Xml.includes('$A$2:$A$181'), 'Product master lookup range expanded to row 181');
 const pmXml = await customGinZip.file('xl/worksheets/sheet4.xml').async('string');
 assert.ok(pmXml.includes('BRAND_179'), '180th Product master row written');
+const seqXml = await customGinZip.file('xl/worksheets/sheet3.xml').async('string');
+assert.ok(seqXml.includes('<v>99998888</v>') && seqXml.includes('BRAND_TEST'), 'Product Sequence HPC patched into sheet3.xml');
 
 // 8. Reordering GIN columns remaps Row 4 headers and rewrites SKU lookup formula reference
 const ginReorder = structuredClone(DEFAULT_GIN_CONFIG);

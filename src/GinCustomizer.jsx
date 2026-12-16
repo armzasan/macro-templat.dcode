@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { DEFAULT_GIN_CONFIG } from './templateConfig.js';
 import { colLetter } from './excelBuilder.js';
 import { customizeOriginalGinXlsm } from './xlsmBuilder.js';
@@ -51,7 +52,31 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
       const buf = await res.arrayBuffer();
       const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject_gin.bin`).catch(() => null);
       const vbaBuf = vbaRes?.ok ? await vbaRes.arrayBuffer() : null;
-      const outBytes = await customizeOriginalGinXlsm(buf, config, activeProductMaster, vbaBuf);
+      let seqRows = null;
+      try {
+        let seqBuf = null;
+        if (adminSettings?.stockProductSequence?.base64) {
+          const bin = atob(adminSettings.stockProductSequence.base64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          seqBuf = bytes;
+        } else {
+          const seqRes = await fetch(`${import.meta.env.BASE_URL}stock/product_sequence_hpc.xlsx`, {
+            cache: 'no-store',
+          });
+          if (seqRes.ok) seqBuf = new Uint8Array(await seqRes.arrayBuffer());
+        }
+        if (seqBuf) {
+          const wbSeq = XLSX.read(seqBuf, { type: 'array' });
+          const wsSeq = wbSeq.Sheets[wbSeq.SheetNames[0]];
+          seqRows = XLSX.utils
+            .sheet_to_json(wsSeq, { header: 1, raw: true, defval: '' })
+            .filter((r) => r.some((v) => v !== '' && v !== null && v !== undefined));
+        }
+      } catch {
+        seqRows = null;
+      }
+      const outBytes = await customizeOriginalGinXlsm(buf, config, activeProductMaster, vbaBuf, seqRows);
       const blob = new Blob([outBytes], {
         type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
       });
