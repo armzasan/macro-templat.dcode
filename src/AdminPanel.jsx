@@ -38,6 +38,18 @@ export function resolveAnnouncement(remoteStatus = {}, localStatus = {}) {
   };
 }
 
+export function resolveMaintenance(remoteStatus = {}, localStatus = {}) {
+  const r = remoteStatus?._maintenance || {};
+  const l = localStatus?._maintenance || {};
+  return {
+    enabled: l.enabled ?? r.enabled ?? false,
+    title: l.title ?? r.title ?? '',
+    message: l.message ?? r.message ?? '',
+    eta: l.eta ?? r.eta ?? '',
+    updatedAt: l.updatedAt ?? r.updatedAt ?? '',
+  };
+}
+
 export function resolveExtraModules(remoteStatus = {}, localStatus = {}) {
   const list = Array.isArray(localStatus?._extraModules)
     ? localStatus._extraModules
@@ -163,6 +175,7 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
 
   const getDraftAccess = (id) => resolveModuleAccess(id, remoteStatus, draft.moduleStatus);
   const draftAnnouncement = resolveAnnouncement(remoteStatus, draft.moduleStatus);
+  const draftMaintenance = resolveMaintenance(remoteStatus, draft.moduleStatus);
   const draftExtraModules = resolveExtraModules(remoteStatus, draft.moduleStatus);
   const allControlledModules = [
     ...CONTROLLED_MODULES,
@@ -183,6 +196,19 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
         moduleStatus: {
           ...(p.moduleStatus || {}),
           _announcement: { ...cur, ...patch },
+        },
+      };
+    });
+  };
+
+  const updateMaintenance = (patch) => {
+    setDraft((p) => {
+      const cur = resolveMaintenance(remoteStatus, p.moduleStatus);
+      return {
+        ...p,
+        moduleStatus: {
+          ...(p.moduleStatus || {}),
+          _maintenance: { ...cur, ...patch },
         },
       };
     });
@@ -225,6 +251,13 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
       enabled: Boolean(draftAnnouncement.enabled),
       title: draftAnnouncement.title.trim(),
       message: draftAnnouncement.message.trim(),
+      updatedAt: nowStr,
+    };
+    out._maintenance = {
+      enabled: Boolean(draftMaintenance.enabled),
+      title: draftMaintenance.title.trim(),
+      message: draftMaintenance.message.trim(),
+      eta: draftMaintenance.eta.trim(),
       updatedAt: nowStr,
     };
     out._extraModules = extras;
@@ -770,6 +803,82 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
             </section>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <section
+                className="adm-card"
+                style={
+                  draftMaintenance.enabled
+                    ? { background: '#fef2f2', borderColor: '#fca5a5' }
+                    : undefined
+                }
+              >
+                <h2>ปิดปรับปรุงทั้งเว็บ (Maintenance Mode)</h2>
+                <p className="adm-card-sub">
+                  ปิดหน้า Landing Page และทุกโมดูลชั่วคราวเหมือนปิดปรับปรุงเซิร์ฟเวอร์ (Admin ยังเข้าผ่าน{' '}
+                  <code>#admin</code> หรือคลิกโลโก้ 5 ครั้งได้ปกติ)
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 14,
+                      cursor: 'pointer',
+                      color: draftMaintenance.enabled ? '#b91c1c' : '#0f172a',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={draftMaintenance.enabled}
+                      onChange={(e) => updateMaintenance({ enabled: e.target.checked })}
+                    />
+                    <strong>
+                      {draftMaintenance.enabled ? 'กำลังเปิดโหมดปิดปรับปรุงทั้งเว็บ' : 'ปิดทั้งเว็บชั่วคราว (ปิดปรับปรุงใหญ่)'}
+                    </strong>
+                  </label>
+                  <input
+                    type="text"
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      fontSize: 13,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                    }}
+                    placeholder="หัวข้อ เช่น ปิดปรับปรุงระบบเพื่ออัปเดตเวอร์ชันใหม่"
+                    value={draftMaintenance.title}
+                    onChange={(e) => updateMaintenance({ title: e.target.value })}
+                  />
+                  <input
+                    type="text"
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      fontSize: 13,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                    }}
+                    placeholder="เวลาที่คาดว่าจะเปิด เช่น วันนี้เวลา 16:30 น. (ไม่บังคับ)"
+                    value={draftMaintenance.eta}
+                    onChange={(e) => updateMaintenance({ eta: e.target.value })}
+                  />
+                  <textarea
+                    rows={2}
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      fontSize: 13,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                      resize: 'vertical',
+                    }}
+                    placeholder="รายละเอียดแจ้งผู้ใช้ (เว้นว่างจะใช้ข้อความมาตรฐาน)"
+                    value={draftMaintenance.message}
+                    onChange={(e) => updateMaintenance({ message: e.target.value })}
+                  />
+                </div>
+              </section>
+
               <section className="adm-card">
                 <h2>ประกาศข่าวสารหน้าแรก</h2>
                 <p className="adm-card-sub">

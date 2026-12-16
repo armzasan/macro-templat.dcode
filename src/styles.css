@@ -1257,3 +1257,94 @@ body {
 .notice-msg-ok {
   color: #166534;
 }
+
+/* Site-wide Maintenance Mode Screen */
+.maint-shell {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at top, #e2e8f0 0%, #f6f8fb 60%);
+}
+
+.maint-card {
+  width: 100%;
+  max-width: 520px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-top: 5px solid #d97706;
+  border-radius: 16px;
+  padding: 36px 32px;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.1);
+}
+
+.maint-logo {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  padding: 6px;
+  background: #fff;
+  margin-bottom: 14px;
+  cursor: pointer;
+}
+
+.maint-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 14px;
+}
+
+.maint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #d97706;
+}
+
+.maint-card h1 {
+  margin: 0 0 10px;
+  font-size: 24px;
+  color: #0f172a;
+}
+
+.maint-msg {
+  margin: 0 0 18px;
+  font-size: 15px;
+  color: #475569;
+  line-height: 1.65;
+  white-space: pre-line;
+}
+
+.maint-eta {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #1e293b;
+  margin-bottom: 20px;
+}
+
+.maint-actions {
+  display: flex;
+  justify-content: center;
+}
+
+.maint-foot {
+  margin-top: 22px;
+  font-size: 12px;
+  color: #94a3b8;
+}

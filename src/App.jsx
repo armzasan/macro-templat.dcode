@@ -8,6 +8,7 @@ import AdminPanel, {
   loadAdminSettings,
   resolveAnnouncement,
   resolveExtraModules,
+  resolveMaintenance,
   resolveModuleAccess,
   verifyAdminPassword,
 } from './AdminPanel.jsx';
@@ -225,6 +226,101 @@ export default function App() {
     </div>
   );
 
+  const maintenance = resolveMaintenance(remoteStatus, adminSettings.moduleStatus);
+
+  if (active === 'admin') {
+    return (
+      <AdminPanel
+        settings={adminSettings}
+        remoteStatus={remoteStatus}
+        onSave={setAdminSettings}
+        onPublishedRemote={setRemoteStatus}
+        onBack={leaveAdmin}
+      />
+    );
+  }
+
+  if (maintenance.enabled) {
+    return (
+      <div className="maint-shell">
+        <div className="maint-card">
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.png`}
+            alt="DCODE"
+            className="maint-logo"
+            onClick={handleTitleClick}
+          />
+          <span className="maint-badge">
+            <span className="maint-dot" aria-hidden="true" />
+            MAINTENANCE MODE
+          </span>
+          <h1 onClick={handleTitleClick} style={{ userSelect: 'none' }}>
+            {maintenance.title || 'ปิดปรับปรุงระบบชั่วคราว'}
+          </h1>
+          <p className="maint-msg">
+            {maintenance.message ||
+              'ผู้ดูแลระบบกำลังอัปเดตเวอร์ชันใหม่และปรับปรุงไฟล์เทมเพลต เพื่อความถูกต้องของข้อมูล กรุณากลับมาใช้งานใหม่อีกครั้ง'}
+          </p>
+          {maintenance.eta && (
+            <div className="maint-eta">
+              คาดว่าจะเปิดใช้งานอีกครั้ง: <strong>{maintenance.eta}</strong>
+            </div>
+          )}
+          <div className="maint-actions">
+            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
+              รีเฟรชตรวจสอบสถานะ
+            </button>
+          </div>
+          {maintenance.updatedAt && (
+            <div className="maint-foot">อัปเดตล่าสุด {maintenance.updatedAt} · Template Macro for DCODE</div>
+          )}
+        </div>
+
+        {showPinModal && (
+          <div
+            className="modal-backdrop"
+            onClick={() => {
+              setShowPinModal(false);
+              if (window.location.hash === '#admin') {
+                window.history.replaceState(null, '', window.location.pathname + window.location.search);
+              }
+            }}
+          >
+            <form className="modal-box" onClick={(e) => e.stopPropagation()} onSubmit={handleUnlockAdmin}>
+              <h3>เข้าสู่ระบบหลังบ้าน</h3>
+              <p>กรอกรหัสผ่านผู้ดูแลระบบ</p>
+              <input
+                type="password"
+                autoFocus
+                placeholder="กรอกรหัสผ่าน"
+                value={pinInput}
+                onChange={(e) => setPinInput(e.target.value)}
+              />
+              {pinError && <div className="pin-error">{pinError}</div>}
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => {
+                    setShowPinModal(false);
+                    if (window.location.hash === '#admin') {
+                      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+                    }
+                  }}
+                >
+                  ยกเลิก
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  เข้าสู่หลังบ้าน
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (active === 'pana') {
     const acc = getAccess('pana');
     if (!acc.allowEdit) return renderLocked('01 ออกแบบฟอร์มส่งเงิน Excel (ใบปะหน้า)', acc.note);
@@ -270,18 +366,6 @@ export default function App() {
         sectionId={route.sub}
         onSelectSection={(id) => navigate(id ? `guide/${id}` : 'guide')}
         onBack={() => navigate('home')}
-      />
-    );
-  }
-
-  if (active === 'admin') {
-    return (
-      <AdminPanel
-        settings={adminSettings}
-        remoteStatus={remoteStatus}
-        onSave={setAdminSettings}
-        onPublishedRemote={setRemoteStatus}
-        onBack={leaveAdmin}
       />
     );
   }
