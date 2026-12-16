@@ -19,14 +19,14 @@
     "note": ""
   },
   "dt_discount": {
-    "allowDownload": false,
+    "allowDownload": true,
     "note": ""
   },
   "_announcement": {
     "enabled": false,
     "title": "ปิด ใบเรียง GIn  และ  macro stock",
     "message": "จะอัพเดทในส่วนของ product  sq ให้ ขออภัยในความไม่สะดวก",
-    "updatedAt": "16/12/2569 10:55"
+    "updatedAt": "16/12/2569 12:46"
   },
   "_extraModules": []
 }
