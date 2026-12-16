@@ -76,7 +76,14 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
       } catch {
         seqRows = null;
       }
-      const outBytes = await customizeOriginalGinXlsm(buf, config, activeProductMaster, vbaBuf, seqRows);
+      const outBytes = await customizeOriginalGinXlsm(
+        buf,
+        config,
+        activeProductMaster,
+        vbaBuf,
+        seqRows,
+        adminSettings?.ginFormulas || null,
+      );
       const blob = new Blob([outBytes], {
         type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
       });

@@ -138,6 +138,7 @@ export async function customizeOriginalGinXlsm(
   adminProductMaster = [],
   vbaGinBuffer = null,
   seqRows = null,
+  ginFormulas = null,
 ) {
   const zip = await JSZip.loadAsync(templateBuffer);
   if (vbaGinBuffer) {
@@ -233,6 +234,16 @@ export async function customizeOriginalGinXlsm(
     // 3. Expand Product master lookup range in macro formulas if uploaded list exceeds 149 rows
     if (pmEndRow > 150) {
       xml = xml.replace(/('Product master'!\$[A-C]\$2:\$[A-C]\$)150\b/g, `$1${pmEndRow}`);
+    }
+
+    // 3b. Apply Admin formula overrides for GIN dynamic array columns (Q=BU, R=Category, S=Brand)
+    if (ginFormulas && typeof ginFormulas === 'object') {
+      for (const colKey of ['Q', 'R', 'S']) {
+        const rawF = (ginFormulas[colKey] || '').trim().replace(/^=/, '');
+        if (!rawF) continue;
+        const re = new RegExp(`(<f\\b[^>]*\\bref="${colKey}5:${colKey}604"[^>]*>)[\\s\\S]*?(</f>)`);
+        xml = xml.replace(re, `$1${escapeXml(rawF)}$2`);
+      }
     }
 
     // 4. Write MacroConfig (auto) into col AB (rows 1..9) so dynamic VBA follows reordered columns

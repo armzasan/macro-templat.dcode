@@ -130,18 +130,33 @@ export function loadAdminSettings() {
   try {
     const raw = localStorage.getItem(ADMIN_STORAGE_KEY);
     if (!raw) {
-      return { defaults: {}, formulaOverrides: {}, ginProductMaster: [], stockProductSequence: null, moduleStatus: {} };
+      return {
+        defaults: {},
+        formulaOverrides: {},
+        ginFormulas: {},
+        ginProductMaster: [],
+        stockProductSequence: null,
+        moduleStatus: {},
+      };
     }
     const parsed = JSON.parse(raw);
     return {
       defaults: parsed.defaults || {},
       formulaOverrides: parsed.formulaOverrides || {},
+      ginFormulas: parsed.ginFormulas && typeof parsed.ginFormulas === 'object' ? parsed.ginFormulas : {},
       ginProductMaster: Array.isArray(parsed.ginProductMaster) ? parsed.ginProductMaster : [],
       stockProductSequence: parsed.stockProductSequence || null,
       moduleStatus: parsed.moduleStatus && typeof parsed.moduleStatus === 'object' ? parsed.moduleStatus : {},
     };
   } catch {
-    return { defaults: {}, formulaOverrides: {}, ginProductMaster: [], stockProductSequence: null, moduleStatus: {} };
+    return {
+      defaults: {},
+      formulaOverrides: {},
+      ginFormulas: {},
+      ginProductMaster: [],
+      stockProductSequence: null,
+      moduleStatus: {},
+    };
   }
 }
 
@@ -261,6 +276,11 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
       updatedAt: nowStr,
     };
     out._extraModules = extras;
+    out._panaAdmin = {
+      defaults: draft.defaults || {},
+      formulaOverrides: draft.formulaOverrides || {},
+    };
+    out._ginFormulas = draft.ginFormulas || {};
     return out;
   };
 
@@ -397,6 +417,44 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
       else next[colId] = val;
       return { ...p, formulaOverrides: next };
     });
+  };
+
+  const updateGinFormula = (colKey, val) => {
+    setDraft((p) => {
+      const next = { ...(p.ginFormulas || {}) };
+      if (!val.trim()) delete next[colKey];
+      else next[colKey] = val;
+      return { ...p, ginFormulas: next };
+    });
+  };
+
+  const handleUploadRepoFile = async (e, repoPath, label) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const token = ghToken.trim();
+    if (!token) {
+      setSavedMsg('กรุณากรอก GitHub Token (สิทธิ์ Contents: Read & Write) ในหน้าควบคุมเปิด/ปิดก่อนอัปโหลดไฟล์');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setSavedMsg('ไฟล์ใหญ่เกิน 25 MB (ขีดจำกัด GitHub API)');
+      e.target.value = '';
+      return;
+    }
+    localStorage.setItem(GH_TOKEN_KEY, token);
+    setPublishing(true);
+    setSavedMsg(`กำลังอัปโหลด ${label} (${file.name}) ขึ้น GitHub...`);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      await githubPutFile(token, repoPath, uint8ToBase64(bytes), `Update ${label} (${file.name}) from Admin Dashboard`);
+      setSavedMsg(`อัปเดต ${label} ขึ้นเว็บจริงสำเร็จ (${Math.round(bytes.length / 1024)} KB) ✓ ผู้ใช้ทุกคนจะได้ไฟล์ใหม่ใน ~1 นาที`);
+    } catch (err) {
+      setSavedMsg(`อัปโหลด ${label} ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      setPublishing(false);
+    }
+    e.target.value = '';
   };
 
   const handleSave = () => {
@@ -606,8 +664,16 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
             Admin / <strong>{activeModMeta.label}</strong>
           </div>
           <div className="topbar-actions">
-            <button type="button" className="btn btn-primary" onClick={handleSave}>
-              บันทึกการตั้งค่า
+            <button type="button" className="btn btn-secondary" onClick={handleSave}>
+              บันทึกเฉพาะเครื่องนี้
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={publishing}
+              onClick={handlePublishToGitHub}
+            >
+              {publishing ? 'กำลังเผยแพร่...' : 'เผยแพร่ขึ้นเว็บให้ทุกคน (GitHub)'}
             </button>
           </div>
         </div>
@@ -1065,110 +1131,226 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
             </section>
           </div>
         ) : selectedMod === 'gin' ? (
-          <section className="card">
-            <h2>ฐานข้อมูล Product master (ใบเรียง GIN)</h2>
-            <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-              อัปโหลดไฟล์ที่มีชีท <code>Product master</code> (คอลัมน์ A: BU, B: Category Description, C: Brand Description)
-              ระบบจะฝังลงไฟล์ <code>Template_GIN (V.2) 2106.xlsm</code> และขยายช่วงสูตรให้โดยอัตโนมัติ
-            </p>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                padding: '12px 14px',
-                background: '#fff',
-                border: '1px solid #cbd5e1',
-                borderRadius: 8,
-                flexWrap: 'wrap',
-              }}
-            >
-              <span style={{ fontSize: 13 }}>
-                <strong>สถานะปัจจุบัน:</strong>{' '}
-                {draft.ginProductMaster?.length
-                  ? `ฝังไว้แล้ว ${draft.ginProductMaster.length} รายการ`
-                  : 'ใช้ค่าจากไฟล์ต้นฉบับ (149 รายการ)'}
-              </span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <label className="btn btn-primary">
-                  อัปโหลด Product master (.xlsm/.xlsx)
-                  <input type="file" accept=".xlsm,.xlsx,.xlsb,.xls,.csv" onChange={handleUploadProductMaster} hidden />
-                </label>
-                {draft.ginProductMaster?.length > 0 && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      const next = { ...draft, ginProductMaster: [] };
-                      setDraft(next);
-                      saveAdminSettings(next);
-                      onSave(next);
-                    }}
-                  >
-                    กลับไปใช้ต้นฉบับ
-                  </button>
-                )}
+          <>
+            <section className="card" style={{ marginBottom: 16 }}>
+              <h2>1. ฐานข้อมูล Product master (ใบเรียง GIN)</h2>
+              <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
+                อัปโหลดไฟล์ที่มีชีท <code>Product master</code> (คอลัมน์ A: BU, B: Category Description, C: Brand Description)
+                ระบบจะฝังลงไฟล์ <code>Template_GIN (V.2) 2106.xlsm</code> และเผยแพร่ขึ้น GitHub ให้อัตโนมัติ
+              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '12px 14px',
+                  background: '#fff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: 13 }}>
+                  <strong>สถานะปัจจุบัน:</strong>{' '}
+                  {draft.ginProductMaster?.length
+                    ? `ฝังไว้แล้ว ${draft.ginProductMaster.length} รายการ`
+                    : 'ใช้ค่าจากไฟล์ต้นฉบับ (149 รายการ)'}
+                </span>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <label className="btn btn-primary">
+                    อัปโหลด Product master (.xlsm/.xlsx)
+                    <input type="file" accept=".xlsm,.xlsx,.xlsb,.xls,.csv" onChange={handleUploadProductMaster} hidden />
+                  </label>
+                  <label className="btn btn-secondary">
+                    อัปโหลดทับต้นฉบับ Template_GIN.xlsm
+                    <input
+                      type="file"
+                      accept=".xlsm"
+                      onChange={(e) => handleUploadRepoFile(e, 'public/gin_template.xlsm', 'Template_GIN (V.2) 2106.xlsm')}
+                      hidden
+                    />
+                  </label>
+                  {draft.ginProductMaster?.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        const next = { ...draft, ginProductMaster: [] };
+                        setDraft(next);
+                        saveAdminSettings(next);
+                        onSave(next);
+                      }}
+                    >
+                      กลับไปใช้ต้นฉบับ
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+
+            <section className="card">
+              <div className="card-head">
+                <h2>2. แก้ไขสูตร Excel ชีท macro (แถว 5:604)</h2>
+                <span className="hint">เว้นว่าง = ใช้สูตรต้นฉบับ · แก้เสร็จแล้วกดปุ่ม "เผยแพร่ขึ้นเว็บให้ทุกคน (GitHub)" ด้านบน</span>
+              </div>
+              <div className="col-list" style={{ gap: 10 }}>
+                {[
+                  { key: 'Q', label: 'คอลัมน์ Q (Q5:Q604) — กลุ่มผลิตภัณฑ์ (BU)' },
+                  { key: 'R', label: 'คอลัมน์ R (R5:R604) — หมวดหมู่ (Category)' },
+                  { key: 'S', label: 'คอลัมน์ S (S5:S604) — แบรนด์ (Brand)' },
+                ].map((item) => {
+                  const val = draft.ginFormulas?.[item.key] ?? remoteStatus?._ginFormulas?.[item.key] ?? '';
+                  return (
+                    <div key={item.key} className="col-item" style={{ padding: 10 }}>
+                      <div className="col-item-top" style={{ marginBottom: 6 }}>
+                        <strong>{item.label}</strong>
+                        {val && (
+                          <button
+                            type="button"
+                            className="link-btn"
+                            style={{ marginLeft: 'auto', color: '#dc2626' }}
+                            onClick={() => updateGinFormula(item.key, '')}
+                          >
+                            ใช้สูตรต้นฉบับ
+                          </button>
+                        )}
+                      </div>
+                      <textarea
+                        rows={2}
+                        style={{
+                          width: '100%',
+                          fontFamily: 'monospace',
+                          fontSize: 12,
+                          padding: 8,
+                          border: '1px solid #cbd5e1',
+                          borderRadius: 6,
+                        }}
+                        placeholder="เว้นว่าง = ใช้สูตร LET/XLOOKUP ต้นฉบับของไฟล์"
+                        value={val}
+                        onChange={(e) => updateGinFormula(item.key, e.target.value)}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          </>
         ) : selectedMod === 'stock' ? (
-          <section className="card">
-            <h2>ไฟล์ Product Sequence HPC (ใช้ร่วมกันทั้ง 02 ใบเรียง GIN และ 03 Macro Stock)</h2>
-            <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
-              อัปโหลดไฟล์ <code>Product Sequence HPC.xlsx</code> ตัวใหม่เพียงครั้งเดียว ระบบจะอัปเดตทั้งในชุด{' '}
-              <code>Macro Covert stock 8.2.zip</code> และชีท <code>Product Sequence HPC</code> ของ{' '}
-              <code>02 ใบเรียง GIN</code> ให้อัตโนมัติ (เผยแพร่ขึ้น GitHub ทันทีเมื่อมี Token)
-            </p>
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                padding: '12px 14px',
-                background: '#fff',
-                border: '1px solid #cbd5e1',
-                borderRadius: 8,
-                flexWrap: 'wrap',
-              }}
-            >
-              <span style={{ fontSize: 13 }}>
-                <strong>สถานะปัจจุบัน:</strong>{' '}
-                {draft.stockProductSequence
-                  ? `ใช้ไฟล์ที่อัปโหลด (${draft.stockProductSequence.name}, ${Math.round(draft.stockProductSequence.size / 1024)} KB)`
-                  : 'ใช้ไฟล์ต้นฉบับในโปรเจกต์ (Product Sequence HPC.xlsx)'}
-              </span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <label className="btn btn-primary">
-                  อัปโหลด Product Sequence HPC (.xlsx)
-                  <input type="file" accept=".xlsx,.xlsb,.xlsm,.xls" onChange={handleUploadStockSeq} hidden />
-                </label>
-                {draft.stockProductSequence && (
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    onClick={() => {
-                      const next = { ...draft, stockProductSequence: null };
-                      setDraft(next);
-                      saveAdminSettings(next);
-                      onSave(next);
-                    }}
-                  >
-                    กลับไปใช้ต้นฉบับ
-                  </button>
-                )}
+          <>
+            <section className="card" style={{ marginBottom: 16 }}>
+              <h2>1. ไฟล์ Product Sequence HPC (ใช้ร่วมกันทั้ง 02 ใบเรียง GIN และ 03 Macro Stock)</h2>
+              <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
+                อัปโหลดไฟล์ <code>Product Sequence HPC.xlsx</code> ตัวใหม่เพียงครั้งเดียว ระบบจะอัปเดตทั้งในชุด{' '}
+                <code>Macro Covert stock 8.2.zip</code> และชีท <code>Product Sequence HPC</code> ของ{' '}
+                <code>02 ใบเรียง GIN</code> ให้อัตโนมัติ (เผยแพร่ขึ้น GitHub ทันทีเมื่อมี Token)
+              </p>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '12px 14px',
+                  background: '#fff',
+                  border: '1px solid #cbd5e1',
+                  borderRadius: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: 13 }}>
+                  <strong>สถานะปัจจุบัน:</strong>{' '}
+                  {draft.stockProductSequence
+                    ? `ใช้ไฟล์ที่อัปโหลด (${draft.stockProductSequence.name}, ${Math.round(draft.stockProductSequence.size / 1024)} KB)`
+                    : 'ใช้ไฟล์ต้นฉบับในโปรเจกต์ (Product Sequence HPC.xlsx)'}
+                </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <label className="btn btn-primary">
+                    อัปโหลด Product Sequence HPC (.xlsx)
+                    <input type="file" accept=".xlsx,.xlsb,.xlsm,.xls" onChange={handleUploadStockSeq} hidden />
+                  </label>
+                  {draft.stockProductSequence && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      onClick={() => {
+                        const next = { ...draft, stockProductSequence: null };
+                        setDraft(next);
+                        saveAdminSettings(next);
+                        onSave(next);
+                      }}
+                    >
+                      กลับไปใช้ต้นฉบับ
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          </section>
-        ) : selectedMod !== 'pana' ? (
-          <section className="card" style={{ padding: 28, textAlign: 'center', color: '#64748b' }}>
-            <h2 style={{ marginBottom: 6 }}>
-              {ADMIN_MODULES.find((m) => m.id === selectedMod)?.label}
+            </section>
+
+            <section className="card">
+              <h2>2. อัปเดตไฟล์สูตร / Macro ของชุด 03 Macro Stock (อัปโหลดทับขึ้น GitHub)</h2>
+              <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
+                สูตรของ Macro Stock อยู่ในโค้ด VBA ของไฟล์ <code>Macro Stock Template.xlsb</code> — หลังแก้ไขใน Excel สามารถอัปโหลดไฟล์ใหม่ทับขึ้นเว็บได้ทันที
+              </p>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <label className="btn btn-secondary">
+                  อัปเดต Macro Stock Template (.xlsb)
+                  <input
+                    type="file"
+                    accept=".xlsb"
+                    onChange={(e) => handleUploadRepoFile(e, 'public/stock/macro_stock_template.xlsb', 'Macro Stock Template.xlsb')}
+                    hidden
+                  />
+                </label>
+                <label className="btn btn-secondary">
+                  อัปเดต List of SKU Huasuer (.xlsx)
+                  <input
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(e) => handleUploadRepoFile(e, 'public/stock/list_of_sku_huasuer.xlsx', 'List of SKU Huasuer.xlsx')}
+                    hidden
+                  />
+                </label>
+                <label className="btn btn-secondary">
+                  อัปเดต Template in LE (.xlsx)
+                  <input
+                    type="file"
+                    accept=".xlsx"
+                    onChange={(e) => handleUploadRepoFile(e, 'public/stock/template_in_le.xlsx', 'Template in LE.xlsx')}
+                    hidden
+                  />
+                </label>
+              </div>
+            </section>
+          </>
+        ) : selectedMod === 'billing' || selectedMod === 'dt_discount' ? (
+          <section className="card">
+            <h2>
+              {selectedMod === 'billing'
+                ? 'อัปเดตไฟล์สูตร / เทมเพลต — 04 ใบวางบิล (.xlsb)'
+                : 'อัปเดตไฟล์สูตร / Macro — 05 Macro DT Discount V2.3.1 (.xlsb)'}
             </h2>
-            <p style={{ margin: 0, fontSize: 13 }}>
-              โมดูลนี้ยังไม่มีตั้งค่าหลังบ้านเพิ่มเติม
+            <p style={{ fontSize: 13, color: '#475569', marginTop: 0 }}>
+              ไฟล์นามสกุล <code>.xlsb</code> เป็นไบนารีที่มีสูตรและ Macro ฝังอยู่ (เบราว์เซอร์ไม่สามารถแก้สูตรข้างในตรงๆ โดยไม่ทำให้ Macro เสียได้) —
+              ให้แก้สูตรใน Excel บนเครื่องของคุณแล้วกดอัปโหลดไฟล์เวอร์ชันใหม่ด้านล่างเพื่อเผยแพร่ขึ้นเว็บทันทีครับ
             </p>
+            <label className="btn btn-primary">
+              {selectedMod === 'billing'
+                ? 'อัปโหลด เทมเพตวางบิล.xlsb เวอร์ชันใหม่'
+                : 'อัปโหลด Macro_DT_Discount_V2.3.1.xlsb เวอร์ชันใหม่'}
+              <input
+                type="file"
+                accept=".xlsb"
+                onChange={(e) =>
+                  handleUploadRepoFile(
+                    e,
+                    selectedMod === 'billing' ? 'public/billing_template.xlsb' : 'public/dt_discount_template.xlsb',
+                    selectedMod === 'billing' ? 'เทมเพตวางบิล.xlsb' : 'Macro_DT_Discount_V2.3.1.xlsb',
+                  )
+                }
+                hidden
+              />
+            </label>
           </section>
         ) : (
           <>

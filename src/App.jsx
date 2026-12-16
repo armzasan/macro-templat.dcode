@@ -321,12 +321,22 @@ export default function App() {
     );
   }
 
+  const mergedAdminSettings = {
+    ...adminSettings,
+    defaults: { ...(remoteStatus?._panaAdmin?.defaults || {}), ...(adminSettings.defaults || {}) },
+    formulaOverrides: {
+      ...(remoteStatus?._panaAdmin?.formulaOverrides || {}),
+      ...(adminSettings.formulaOverrides || {}),
+    },
+    ginFormulas: { ...(remoteStatus?._ginFormulas || {}), ...(adminSettings.ginFormulas || {}) },
+  };
+
   if (active === 'pana') {
     const acc = getAccess('pana');
     if (!acc.allowEdit) return renderLocked('01 ออกแบบฟอร์มส่งเงิน Excel (ใบปะหน้า)', acc.note);
     return (
       <PanaCustomizer
-        adminSettings={adminSettings}
+        adminSettings={mergedAdminSettings}
         allowDownload={acc.allowDownload}
         downloadNote={acc.note}
         onBack={() => navigate('home')}
@@ -339,7 +349,7 @@ export default function App() {
     if (!acc.allowEdit) return renderLocked('02 ใบเรียง GIN', acc.note);
     return (
       <GinCustomizer
-        adminSettings={adminSettings}
+        adminSettings={mergedAdminSettings}
         allowDownload={acc.allowDownload}
         downloadNote={acc.note}
         onBack={() => navigate('home')}
