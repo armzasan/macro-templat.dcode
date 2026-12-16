@@ -332,6 +332,12 @@ export default function App() {
             <div className="brand-sub">ระบบออกแบบและดาวน์โหลดเทมเพลต Excel</div>
           </div>
           <span className="badge">{allModules.length} โมดูลหลัก</span>
+          <span
+            className="badge"
+            style={{ background: '#fef3c7', color: '#92400e', borderColor: '#fcd34d' }}
+          >
+            รองรับการใช้งานพร้อมกันสูงสุด 15 ศูนย์
+          </span>
         </div>
         <div className="topbar-actions">
           <button
