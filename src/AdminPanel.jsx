@@ -174,7 +174,7 @@ const ADMIN_MODULES = [
   { id: 'dt_discount', label: '05 Macro DT Discount', ready: false },
 ];
 
-export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPublishedRemote, onBack }) {
+export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPublishedRemote, onPreviewSite, onBack }) {
   const [draft, setDraft] = useState(() => structuredClone(settings));
   const [selectedMod, setSelectedMod] = useState('access');
   const [savedMsg, setSavedMsg] = useState('');
@@ -651,7 +651,17 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
           รีเซ็ตค่าเริ่มต้น
         </button>
 
-        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #eef2f7' }}>
+        <div style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid #eef2f7', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {onPreviewSite && (
+            <button
+              type="button"
+              className="adm-nav-btn"
+              style={{ background: '#eff6ff', color: '#1d4ed8', fontWeight: 600 }}
+              onClick={onPreviewSite}
+            >
+              ทดลองเข้าหน้าเว็บ (Admin) →
+            </button>
+          )}
           <button type="button" className="adm-nav-btn" onClick={onBack}>
             ← กลับหน้าหลัก
           </button>

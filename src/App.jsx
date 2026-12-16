@@ -66,6 +66,7 @@ function getRouteFromHash() {
 }
 
 const WEB3FORMS_KEY = '05fef7c6-d3ae-47e7-b519-62a0709bd857';
+const ADMIN_PREVIEW_KEY = 'dcode_admin_preview_v1';
 
 export default function App() {
   const [route, setRoute] = useState(() => getRouteFromHash());
@@ -73,6 +74,7 @@ export default function App() {
   const [adminSettings, setAdminSettings] = useState(() => loadAdminSettings());
   const [remoteStatus, setRemoteStatus] = useState({});
   const [showPinModal, setShowPinModal] = useState(false);
+  const [adminPreview, setAdminPreview] = useState(() => sessionStorage.getItem(ADMIN_PREVIEW_KEY) === '1');
   const [showFeedback, setShowFeedback] = useState(false);
   const [fbSite, setFbSite] = useState('');
   const [fbSiteFilter, setFbSiteFilter] = useState('');
@@ -137,7 +139,11 @@ export default function App() {
       .catch(() => {});
   }, []);
 
-  const getAccess = (id) => resolveModuleAccess(id, remoteStatus, adminSettings.moduleStatus);
+  const getAccess = (id) => {
+    const base = resolveModuleAccess(id, remoteStatus, adminSettings.moduleStatus);
+    if (adminPreview) return { ...base, allowEdit: true, allowDownload: true };
+    return base;
+  };
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
   const titleClicks = useRef({ count: 0, timer: null });
@@ -228,6 +234,59 @@ export default function App() {
 
   const maintenance = resolveMaintenance(remoteStatus, adminSettings.moduleStatus);
 
+  const enterAdminPreview = () => {
+    sessionStorage.setItem(ADMIN_PREVIEW_KEY, '1');
+    setAdminPreview(true);
+    navigate('home');
+  };
+
+  const exitAdminPreview = () => {
+    sessionStorage.removeItem(ADMIN_PREVIEW_KEY);
+    setAdminPreview(false);
+  };
+
+  const adminPreviewBanner = adminPreview ? (
+    <div
+      style={{
+        background: '#1e293b',
+        color: '#f8fafc',
+        padding: '8px 20px',
+        fontSize: 13,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+        flexWrap: 'wrap',
+      }}
+    >
+      <span>
+        <strong>โหมดทดสอบผู้ดูแลระบบ (Admin Preview)</strong>
+        {maintenance.enabled ? ' — ขณะนี้ Maintenance Mode เปิดอยู่ (ผู้ใช้ทั่วไปยังเข้าไม่ได้)' : ' — ข้ามการล็อกโมดูลชั่วคราว'}
+      </span>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          style={{ minHeight: 30, padding: '2px 10px', fontSize: 12 }}
+          onClick={() => {
+            window.location.hash = '#admin';
+            setRoute({ page: 'admin', sub: null });
+          }}
+        >
+          กลับหน้า Admin
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          style={{ minHeight: 30, padding: '2px 10px', fontSize: 12, color: '#fca5a5', borderColor: '#475569' }}
+          onClick={exitAdminPreview}
+        >
+          ออกโหมดทดสอบ (ดูแบบผู้ใช้ทั่วไป)
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   if (active === 'admin') {
     return (
       <AdminPanel
@@ -235,12 +294,13 @@ export default function App() {
         remoteStatus={remoteStatus}
         onSave={setAdminSettings}
         onPublishedRemote={setRemoteStatus}
+        onPreviewSite={enterAdminPreview}
         onBack={leaveAdmin}
       />
     );
   }
 
-  if (maintenance.enabled) {
+  if (maintenance.enabled && !adminPreview) {
     return (
       <div className="maint-shell">
         <div className="maint-card">
@@ -411,6 +471,7 @@ export default function App() {
 
   return (
     <div className="landing-shell">
+      {adminPreviewBanner}
       <header className="topbar">
         <div className="topbar-left">
           <img
