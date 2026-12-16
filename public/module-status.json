@@ -26,7 +26,19 @@
     "enabled": false,
     "title": "ปิด ใบเรียง GIn  และ  macro stock",
     "message": "จะอัพเดทในส่วนของ product  sq ให้ ขออภัยในความไม่สะดวก",
-    "updatedAt": "16/12/2569 13:54"
+    "updatedAt": "16/12/2569 15:09"
   },
-  "_extraModules": []
+  "_maintenance": {
+    "enabled": true,
+    "title": "new version ic coming",
+    "message": "จะอัพเดทในส่วนของ ui-ux ใหม่",
+    "eta": "เสลาอัพเดท 17.30",
+    "updatedAt": "16/12/2569 15:09"
+  },
+  "_extraModules": [],
+  "_panaAdmin": {
+    "defaults": {},
+    "formulaOverrides": {}
+  },
+  "_ginFormulas": {}
 }
