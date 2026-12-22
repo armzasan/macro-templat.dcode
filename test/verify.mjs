@@ -139,6 +139,8 @@ assert.ok(customGinZip.file('xl/vbaProject.bin'), 'vbaProject.bin preserved');
 assert.ok(customGinZip.file('xl/styles.xml'), 'original styles.xml preserved');
 const s2Xml = await customGinZip.file('xl/worksheets/sheet2.xml').async('string');
 assert.ok(s2Xml.includes('ชื่อสินค้าใหม่'), 'col C header renamed');
+assert.ok(s2Xml.includes('(ไม่พิมพ์)'), 'disabled col B marked (ไม่พิมพ์) in row 4');
+assert.ok(s2Xml.includes('r="B3"') && s2Xml.includes('ตั้งค่าพิมพ์ A4'), 'B3 shows visible print order summary');
 assert.ok(s2Xml.includes('$A$2:$A$181'), 'Product master lookup range expanded to row 181');
 assert.ok(s2Xml.includes('r="AB14"') && !s2Xml.includes('AB14" t="inlineStr"><is><t>A,B,'), 'hidden col B excluded from AB14 print order');
 const pmXml = await customGinZip.file('xl/worksheets/sheet4.xml').async('string');
