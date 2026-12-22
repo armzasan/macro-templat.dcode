@@ -251,22 +251,23 @@ Private Function RankOf(v As Variant, arr As Variant) As Long
 End Function
 
 Sub btnPrintA4_Click()
-    Dim ws As Worksheet
-    Dim lastRow As Long, rSku As Long, rDesc As Long, sumRow As Long, prLast As Long
+    Dim wb As Workbook, ws As Worksheet, wsP As Worksheet
+    Dim lastRow As Long, rSku As Long, rDesc As Long, dataRows As Long, sumRow As Long
     Dim nBreaks As Long, natPages As Long, lastBreakRow As Long
     Dim rowsLast As Long, rowsAvg As Double
-    Dim skuCol As String, seqCol As String, descCol As String, lastPrintCol As String
-    Dim orient As String, caseCol As String, packCol As String, pieceCol As String
+    Dim skuCol As String, descCol As String, orient As String
+    Dim printColsStr As String, printWidthsStr As String
+    Dim colParts() As String, wParts() As String
+    Dim i As Long, dstCol As Long, labelCol As Long
+    Dim srcL As String, lastDstL As String, wVal As Double
 
-    Set ws = ActiveWorkbook.Worksheets(SH)
+    Set wb = ActiveWorkbook
+    Set ws = wb.Worksheets(SH)
     skuCol = CfgStr(ws, 2, "E")
-    seqCol = CfgStr(ws, 3, "A")
     descCol = CfgStr(ws, 4, "C")
-    lastPrintCol = CfgStr(ws, 8, "M")
     orient = LCase$(CfgStr(ws, 9, "portrait"))
-    caseCol = CfgStr(ws, 11, "K")
-    packCol = CfgStr(ws, 12, "L")
-    pieceCol = CfgStr(ws, 13, "M")
+    printColsStr = CfgStr(ws, 14, "A,B,C,D,G,E,K,L,M")
+    printWidthsStr = CfgStr(ws, 15, "")
 
     rSku = ws.Cells(ws.Rows.Count, skuCol).End(xlUp).Row
     rDesc = ws.Cells(ws.Rows.Count, descCol).End(xlUp).Row
@@ -280,38 +281,85 @@ Sub btnPrintA4_Click()
         Exit Sub
     End If
 
-    sumRow = lastRow + 2
-    prLast = sumRow
+    colParts = Split(printColsStr, ",")
+    If printWidthsStr <> "" Then wParts = Split(printWidthsStr, ",")
+    dataRows = lastRow - 4
+    sumRow = dataRows + 3
+
     On Error GoTo Cleanup
     Application.ScreenUpdating = False
-    ws.Activate
     Application.Calculate
 
-    ws.Range("A" & sumRow & ":" & lastPrintCol & sumRow).ClearContents
-    ws.Range(descCol & sumRow).Value = CStr(ws.Range("AA5").Value)
-    ws.Range(caseCol & sumRow).Value = Application.WorksheetFunction.Sum(ws.Range(caseCol & "5:" & caseCol & lastRow))
-    ws.Range(packCol & sumRow).Value = Application.WorksheetFunction.Sum(ws.Range(packCol & "5:" & packCol & lastRow))
-    ws.Range(pieceCol & sumRow).Value = Application.WorksheetFunction.Sum(ws.Range(pieceCol & "5:" & pieceCol & lastRow))
-    With ws.Range("A" & sumRow & ":" & lastPrintCol & sumRow)
+    ' Build a clean temporary print sheet in the user's chosen column order (so macro sheet B:O stays fixed for DCODE paste)
+    Set wsP = wb.Worksheets.Add(After:=ws)
+    On Error Resume Next
+    wsP.Name = "_GIN_PRINT_TMP"
+    Err.Clear
+    On Error GoTo Cleanup
+
+    dstCol = 0
+    labelCol = 0
+    For i = LBound(colParts) To UBound(colParts)
+        srcL = UCase$(Trim$(colParts(i)))
+        If srcL <> "" Then
+            dstCol = dstCol + 1
+            ws.Range(srcL & "4:" & srcL & lastRow).Copy Destination:=wsP.Cells(1, dstCol)
+            If srcL = descCol Or (labelCol = 0 And srcL <> "A") Then labelCol = dstCol
+            wVal = 0
+            If printWidthsStr <> "" Then
+                If i <= UBound(wParts) Then
+                    If IsNumeric(Trim$(wParts(i))) Then wVal = CDbl(Trim$(wParts(i)))
+                End If
+            End If
+            If wVal >= 4 And wVal <= 80 Then
+                wsP.Columns(dstCol).ColumnWidth = wVal
+            Else
+                wsP.Columns(dstCol).ColumnWidth = ws.Columns(srcL).ColumnWidth
+            End If
+        End If
+    Next i
+    Application.CutCopyMode = False
+    If dstCol = 0 Then GoTo Cleanup
+    If labelCol = 0 Then labelCol = 1
+
+    wsP.Rows(1).RowHeight = ws.Rows(4).RowHeight
+    For i = 1 To dataRows
+        wsP.Rows(i + 1).RowHeight = ws.Rows(i + 4).RowHeight
+    Next i
+
+    ' Totals row (sum ลัง K / แพ็ค L / ชิ้น M directly into whichever column they were placed in)
+    wsP.Cells(sumRow, labelCol).Value = CStr(ws.Range("AA5").Value)
+    dstCol = 0
+    For i = LBound(colParts) To UBound(colParts)
+        srcL = UCase$(Trim$(colParts(i)))
+        If srcL <> "" Then
+            dstCol = dstCol + 1
+            If srcL = "K" Or srcL = "L" Or srcL = "M" Then
+                wsP.Cells(sumRow, dstCol).Value = Application.WorksheetFunction.Sum(ws.Range(srcL & "5:" & srcL & lastRow))
+                wsP.Cells(sumRow, dstCol).HorizontalAlignment = xlCenter
+            End If
+        End If
+    Next i
+
+    With wsP.Range(wsP.Cells(sumRow, 1), wsP.Cells(sumRow, dstCol))
         .Font.Bold = True
         .Borders(xlEdgeTop).LineStyle = xlContinuous
         .Borders(xlEdgeBottom).LineStyle = xlDouble
     End With
-    ws.Range(caseCol & sumRow).HorizontalAlignment = xlCenter
-    ws.Range(packCol & sumRow).HorizontalAlignment = xlCenter
-    ws.Range(pieceCol & sumRow).HorizontalAlignment = xlCenter
 
-    ws.ResetAllPageBreaks
-    ws.PageSetup.PrintArea = ""
-    With ws.PageSetup
-        .PrintArea = "$A$4:$" & lastPrintCol & "$" & prLast
+    lastDstL = Split(wsP.Cells(1, dstCol).Address(True, False), "$")(0)
+    wsP.Activate
+    wsP.ResetAllPageBreaks
+    wsP.PageSetup.PrintArea = ""
+    With wsP.PageSetup
+        .PrintArea = "$A$1:$" & lastDstL & "$" & sumRow
         If orient = "landscape" Then
             .Orientation = xlLandscape
         Else
             .Orientation = xlPortrait
         End If
         .PaperSize = xlPaperA4
-        .PrintTitleRows = "$4:$4"
+        .PrintTitleRows = "$1:$1"
         .Zoom = False
         .FitToPagesWide = 1
         .FitToPagesTall = False
@@ -319,32 +367,30 @@ Sub btnPrintA4_Click()
         .PrintGridlines = False
     End With
 
-    nBreaks = ws.HPageBreaks.Count
+    nBreaks = wsP.HPageBreaks.Count
     natPages = nBreaks + 1
     If natPages > 1 Then
-        lastBreakRow = ws.HPageBreaks(nBreaks).Location.Row
-        rowsLast = prLast - lastBreakRow + 1
-        rowsAvg = (prLast - 4) / natPages
+        lastBreakRow = wsP.HPageBreaks(nBreaks).Location.Row
+        rowsLast = sumRow - lastBreakRow + 1
+        rowsAvg = sumRow / natPages
         If rowsLast < rowsAvg * 0.5 Then
-            ws.PageSetup.FitToPagesTall = natPages - 1
+            wsP.PageSetup.FitToPagesTall = natPages - 1
         End If
     End If
 
     Application.ScreenUpdating = True
-    ' Must use modal xlDialogPrint on both Mac & Windows; ExecuteMso("FilePrint") is async on Windows and lets Cleanup clear sumRow before printing
     Application.Dialogs(xlDialogPrint).Show
 
 Cleanup:
-    If sumRow > 0 Then
-        With ws.Range("A" & sumRow & ":" & lastPrintCol & sumRow)
-            .ClearContents
-            .Font.Bold = False
-            .Borders(xlEdgeTop).LineStyle = xlNone
-            .Borders(xlEdgeBottom).LineStyle = xlNone
-        End With
-        ws.Range(seqCol & sumRow).Formula = "=IF($" & descCol & sumRow & "="""","""",ROW()-4)"
+    Application.ScreenUpdating = False
+    If Not wsP Is Nothing Then
+        Application.DisplayAlerts = False
+        On Error Resume Next
+        wsP.Delete
+        On Error GoTo 0
+        Application.DisplayAlerts = True
     End If
-    ws.PageSetup.FitToPagesTall = False
+    ws.Activate
     Application.ScreenUpdating = True
     If Err.Number <> 0 Then
         MsgBox "Error: " & Err.Description, vbCritical

@@ -138,27 +138,26 @@ const customGinZip = await JSZip.loadAsync(customGinBytes);
 assert.ok(customGinZip.file('xl/vbaProject.bin'), 'vbaProject.bin preserved');
 assert.ok(customGinZip.file('xl/styles.xml'), 'original styles.xml preserved');
 const s2Xml = await customGinZip.file('xl/worksheets/sheet2.xml').async('string');
-assert.ok(s2Xml.includes('min="2" max="2"') && s2Xml.includes('hidden="1"'), 'col B hidden');
 assert.ok(s2Xml.includes('ชื่อสินค้าใหม่'), 'col C header renamed');
 assert.ok(s2Xml.includes('$A$2:$A$181'), 'Product master lookup range expanded to row 181');
+assert.ok(s2Xml.includes('r="AB14"') && !s2Xml.includes('AB14" t="inlineStr"><is><t>A,B,'), 'hidden col B excluded from AB14 print order');
 const pmXml = await customGinZip.file('xl/worksheets/sheet4.xml').async('string');
 assert.ok(pmXml.includes('BRAND_179'), '180th Product master row written');
 const seqXml = await customGinZip.file('xl/worksheets/sheet3.xml').async('string');
 assert.ok(seqXml.includes('<v>99998888</v>') && seqXml.includes('BRAND_TEST'), 'Product Sequence HPC patched into sheet3.xml');
 
-// 8. Reordering GIN columns remaps Row 4 headers and rewrites SKU lookup formula reference
+// 8. Reordering GIN columns keeps macro sheet B:O fixed for DCODE paste and writes print order into AB14/AB15
 const ginReorder = structuredClone(DEFAULT_GIN_CONFIG);
 const skuIdx = ginReorder.columns.findIndex((c) => c.id === 'sku');
 const [skuCol] = ginReorder.columns.splice(skuIdx, 1);
-ginReorder.columns.unshift(skuCol); // move sku from E to A
+ginReorder.columns.unshift(skuCol); // move sku to first print column
 const reorderedGinBytes = await customizeOriginalGinXlsm(ginOrig, ginReorder, []);
 const reorderedZip = await JSZip.loadAsync(reorderedGinBytes);
 const s2Reordered = await reorderedZip.file('xl/worksheets/sheet2.xml').async('string');
-assert.ok(s2Reordered.includes('<c r="A4"') && s2Reordered.includes('รหัสสินค้า'), 'sku moved to A4');
-assert.ok(s2Reordered.includes('$A$5:$A$604'), 'SKU lookup formula rewritten from E to A');
+assert.ok(s2Reordered.includes('<c r="E4"') && s2Reordered.includes('รหัสสินค้า'), 'macro sheet keeps SKU in fixed paste col E');
 assert.ok(s2Reordered.includes('r="AB1"') && s2Reordered.includes('MacroConfig (auto)'), 'MacroConfig written to AB1');
-assert.ok(s2Reordered.includes('<c r="AB2" t="inlineStr"><is><t>A</t></is></c>'), 'AB2 records new SKU col A');
-assert.ok(!s2Reordered.includes('<v/><c '), 'no unclosed <c> tag after <v/> when reordering rows');
+assert.ok(s2Reordered.includes('<c r="AB14" t="inlineStr"><is><t>E,A,'), 'AB14 records print column order starting with E');
+assert.ok(s2Reordered.includes('r="AB15"'), 'AB15 records print column widths');
 
 // 9. Module 03: Customizing Stock Template in LE.xlsx writes 19-col StockLayout (auto) into Z1:AC20
 const stockOrig = await fs.readFile('./public/stock/template_in_le.xlsx');

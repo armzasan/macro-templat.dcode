@@ -150,29 +150,16 @@ export async function customizeOriginalGinXlsm(
     let xml = await sheet2.async('string');
     const colLetters = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S'];
 
-    // 1. Update column widths & hidden state for A..S (cols 1..19), keep cols 20..22 intact
-    const colEls = config.columns.slice(0, 19).map((c, idx) => {
-      const colNum = idx + 1;
-      const w = Number(c.width) || 12;
-      const hiddenAttr = c.enabled ? '' : ' hidden="1"';
-      return `<col min="${colNum}" max="${colNum}" width="${w}" customWidth="1"${hiddenAttr}/>`;
-    });
-    colEls.push(
-      '<col min="20" max="20" width="6.83203125" customWidth="1"/>',
-      '<col min="21" max="21" width="9.6640625" customWidth="1"/>',
-      '<col min="22" max="22" width="3.33203125" customWidth="1"/>',
-    );
-    xml = xml.replace(/<cols>[\s\S]*?<\/cols>/, `<cols>${colEls.join('')}</cols>`);
-
-    // 2. Remap cells in Row 4 (headers) & Row 5+ (data/formulas) according to user's column order
+    // Keep paste sheet macro (A:S) in fixed DCODE order so Ctrl+V at B5 always lands in the right columns;
+    // user show/hide, reorder, and custom widths are passed to btnPrintA4_Click via MacroConfig (AB14/AB15).
     const origLettersById = Object.fromEntries(DEFAULT_GIN_COLUMNS.map((c, i) => [c.id, colLetters[i]]));
-    const newLetterById = Object.fromEntries(config.columns.slice(0, 19).map((c, i) => [c.id, colLetters[i]]));
-    const oldToNew = {};
-    config.columns.slice(0, 19).forEach((c, newIdx) => {
+    const customByOrigLetter = {};
+    config.columns.slice(0, 19).forEach((c) => {
       const origL = origLettersById[c.id];
-      if (origL) oldToNew[origL] = colLetters[newIdx];
+      if (origL) customByOrigLetter[origL] = c;
     });
 
+    // 1. Update Row 4 header labels in place (preserving original styles & DCODE paste order A:S)
     const r4Match = xml.match(/<row r="4"[^>]*>[\s\S]*?<\/row>/);
     if (r4Match) {
       const r4 = r4Match[0];
@@ -182,12 +169,10 @@ export async function customizeOriginalGinXlsm(
         const sm = m?.[1]?.match(/s="[^"]+"/);
         origCellStyles[l] = sm ? ` ${sm[0]}` : '';
       }
-      const rebuiltAtoS = config.columns
-        .slice(0, 19)
-        .map((c, newIdx) => {
-          const newAddr = `${colLetters[newIdx]}4`;
-          const styleAttr = origCellStyles[origLettersById[c.id]] || origCellStyles[colLetters[newIdx]] || '';
-          return `<c r="${newAddr}"${styleAttr} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`;
+      const rebuiltAtoS = colLetters
+        .map((l, idx) => {
+          const c = customByOrigLetter[l] || DEFAULT_GIN_COLUMNS[idx];
+          return `<c r="${l}4"${origCellStyles[l] || ''} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`;
         })
         .join('');
       const openTag = r4.match(/^<row r="4"[^>]*>/)[0];
@@ -197,48 +182,12 @@ export async function customizeOriginalGinXlsm(
       xml = xml.replace(r4, `${openTag}${rebuiltAtoS}${tailCells}</row>`);
     }
 
-    // Rewrite formula references in sheet2.xml for moved SKU / pick totals columns
-    const newSku = newLetterById.sku || 'E';
-    const newCase = newLetterById.pickCase || 'K';
-    const newPack = newLetterById.pickPack || 'L';
-    const newPiece = newLetterById.pickPiece || 'M';
-    if (newSku !== 'E') {
-      xml = xml.replaceAll('$E$5:$E$604', `$${newSku}$5:$${newSku}$604`);
-    }
-    if (newCase !== 'K') xml = xml.replaceAll('SUM(K:K)', `SUM(${newCase}:${newCase})`);
-    if (newPack !== 'L') xml = xml.replaceAll('SUM(L:L)', `SUM(${newPack}:${newPack})`);
-    if (newPiece !== 'M') xml = xml.replaceAll('SUM(M:M)', `SUM(${newPiece}:${newPiece})`);
-
-    // Remap Row 5+ cells A..S when order changed
-    const orderChanged = config.columns.slice(0, 19).some((c, i) => origLettersById[c.id] !== colLetters[i]);
-    if (orderChanged) {
-      xml = xml.replace(/<row r="([5-9]|[1-9]\d+)"[^>]*>[\s\S]*?<\/row>/g, (rowXml, rowNum) => {
-        const openTag = rowXml.match(/^<row [^>]*>/)[0];
-        const cellMatches = [...rowXml.matchAll(/<c r="([A-Z]+)(\d+)"(?:[^>]*\/>|[^>]*>[\s\S]*?<\/c>)/g)];
-        const mapped = [];
-        for (const m of cellMatches) {
-          const [full, colL, rN] = m;
-          const targetCol = oldToNew[colL];
-          if (targetCol) {
-            mapped.push({
-              idx: colLetters.indexOf(targetCol),
-              xml: full.replace(`r="${colL}${rN}"`, `r="${targetCol}${rN}"`),
-            });
-          } else {
-            mapped.push({ idx: 999, xml: full });
-          }
-        }
-        mapped.sort((a, b) => a.idx - b.idx);
-        return `${openTag}${mapped.map((x) => x.xml).join('')}</row>`;
-      });
-    }
-
-    // 3. Expand Product master lookup range in macro formulas if uploaded list exceeds 149 rows
+    // 2. Expand Product master lookup range in macro formulas if uploaded list exceeds 149 rows
     if (pmEndRow > 150) {
       xml = xml.replace(/('Product master'!\$[A-C]\$2:\$[A-C]\$)150\b/g, `$1${pmEndRow}`);
     }
 
-    // 3b. Apply Admin formula overrides for GIN dynamic array columns (Q=BU, R=Category, S=Brand)
+    // 2b. Apply Admin formula overrides for GIN dynamic array columns (Q=BU, R=Category, S=Brand)
     if (ginFormulas && typeof ginFormulas === 'object') {
       for (const colKey of ['Q', 'R', 'S']) {
         const rawF = (ginFormulas[colKey] || '').trim().replace(/^=/, '');
@@ -248,27 +197,28 @@ export async function customizeOriginalGinXlsm(
       }
     }
 
-    // 4. Write MacroConfig (auto) into col AB (rows 1..9) so dynamic VBA follows reordered columns
-    const printableNewIdx = config.columns
-      .slice(0, 19)
-      .map((c, i) => (c.enabled && c.printable ? i : -1))
-      .filter((i) => i >= 0);
-    const lastPrintCol = colLetters[printableNewIdx.length ? printableNewIdx[printableNewIdx.length - 1] : 12];
+    // 3. Write MacroConfig (auto) into col AB (rows 1..15) so btnSortGIN uses fixed paste cols & btnPrintA4 prints user's custom order/visibility/widths
+    const enabledCols = config.columns.slice(0, 19).filter((c) => c.enabled && origLettersById[c.id]);
+    const printList = enabledCols.length ? enabledCols : DEFAULT_GIN_COLUMNS.filter((c) => c.printable);
+    const printCols = printList.map((c) => origLettersById[c.id]);
+    const printWidths = printList.map((c) => Number(c.width) || 12);
     const orient = config.orientation === 'portrait' ? 'portrait' : 'landscape';
     const cfgVals = [
       'MacroConfig (auto)',
-      newSku,
-      newLetterById.seq || 'A',
-      newLetterById.desc || 'C',
-      newLetterById.bu || 'Q',
-      newLetterById.category || 'R',
-      newLetterById.brand || 'S',
-      lastPrintCol,
+      'E',
+      'A',
+      'C',
+      'Q',
+      'R',
+      'S',
+      'M',
       orient,
-      newLetterById.reason || 'P',
-      newCase,
-      newPack,
-      newPiece,
+      'P',
+      'K',
+      'L',
+      'M',
+      printCols.join(','),
+      printWidths.join(','),
     ];
     cfgVals.forEach((val, idx) => {
       const rNum = idx + 1;

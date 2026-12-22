@@ -172,8 +172,8 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
 
           <section className="card">
             <div className="card-head">
-              <h2>2. จัดการคอลัมน์ ({visibleCols.length}/19)</h2>
-              <span className="hint">กด ▲ ▼ เพื่อสลับลำดับ</span>
+              <h2>2. จัดการคอลัมน์ตอนพิมพ์ ({visibleCols.length}/19)</h2>
+              <span className="hint">วางข้อมูล DCODE ที่ B5 ได้ตรงช่องเสมอ — สลับ/ซ่อนจะมีผลตอนกด ปริ้น A4</span>
             </div>
             <div className="col-list">
               {config.columns.map((col, idx) => (
