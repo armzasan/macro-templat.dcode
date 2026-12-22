@@ -158,6 +158,7 @@ assert.ok(s2Reordered.includes('<c r="A4"') && s2Reordered.includes('รหั�
 assert.ok(s2Reordered.includes('$A$5:$A$604'), 'SKU lookup formula rewritten from E to A');
 assert.ok(s2Reordered.includes('r="AB1"') && s2Reordered.includes('MacroConfig (auto)'), 'MacroConfig written to AB1');
 assert.ok(s2Reordered.includes('<c r="AB2" t="inlineStr"><is><t>A</t></is></c>'), 'AB2 records new SKU col A');
+assert.ok(!s2Reordered.includes('<v/><c '), 'no unclosed <c> tag after <v/> when reordering rows');
 
 // 9. Module 03: Customizing Stock Template in LE.xlsx writes 19-col StockLayout (auto) into Z1:AC20
 const stockOrig = await fs.readFile('./public/stock/template_in_le.xlsx');

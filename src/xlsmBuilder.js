@@ -191,7 +191,9 @@ export async function customizeOriginalGinXlsm(
         })
         .join('');
       const openTag = r4.match(/^<row r="4"[^>]*>/)[0];
-      const tailCells = [...r4.matchAll(/<c r="(?:[T-Z]|AA)4"[\s\S]*?(?:\/>|<\/c>)/g)].map((m) => m[0]).join('');
+      const tailCells = [...r4.matchAll(/<c r="(?:[T-Z]|AA)4"(?:[^>]*\/>|[^>]*>[\s\S]*?<\/c>)/g)]
+        .map((m) => m[0])
+        .join('');
       xml = xml.replace(r4, `${openTag}${rebuiltAtoS}${tailCells}</row>`);
     }
 
@@ -212,7 +214,7 @@ export async function customizeOriginalGinXlsm(
     if (orderChanged) {
       xml = xml.replace(/<row r="([5-9]|[1-9]\d+)"[^>]*>[\s\S]*?<\/row>/g, (rowXml, rowNum) => {
         const openTag = rowXml.match(/^<row [^>]*>/)[0];
-        const cellMatches = [...rowXml.matchAll(/<c r="([A-Z]+)(\d+)"([\s\S]*?)(?:\/>|<\/c>)/g)];
+        const cellMatches = [...rowXml.matchAll(/<c r="([A-Z]+)(\d+)"(?:[^>]*\/>|[^>]*>[\s\S]*?<\/c>)/g)];
         const mapped = [];
         for (const m of cellMatches) {
           const [full, colL, rN] = m;
