@@ -1,8 +1,31 @@
 import React, { useMemo, useState } from 'react';
 import JSZip from 'jszip';
-import { DEFAULT_STOCK_CONFIG } from './templateConfig.js';
+import { DEFAULT_STOCK_COLUMNS, DEFAULT_STOCK_CONFIG } from './templateConfig.js';
 import { colLetter } from './excelBuilder.js';
 import { customizeStockTemplateXlsx } from './xlsmBuilder.js';
+
+const STOCK_THAI_LABELS = {
+  loc: 'คลังสินค้า',
+  brand: 'แบรนด์',
+  art: 'รหัสสินค้า',
+  desc: 'ชื่อสินค้า',
+  pack: 'ขนาดบรรจุ',
+  scs: 'สต็อก (ลัง)',
+  ssh: 'สต็อก (แพ็ค)',
+  spc: 'สต็อก (ชิ้น)',
+  sval: 'มูลค่าสต็อก',
+  po: 'สินค้ารอรับ (PO)',
+  so: 'ยอดจอง (SO)',
+  bcs: 'คงเหลือ (ลัง)',
+  bsh: 'คงเหลือ (แพ็ค)',
+  bpc: 'คงเหลือ (ชิ้น)',
+  price: 'ราคาเฉลี่ย (ต่อลัง)',
+  status: 'สถานะ',
+  cat: 'หมวดหมู่สินค้า',
+  pstat: 'สถานะสินค้า',
+  map: 'สถานะจับคู่ (Map)',
+};
+const STOCK_EN_LABELS = Object.fromEntries(DEFAULT_STOCK_COLUMNS.map((c) => [c.id, c.label]));
 
 const STOCK_FILES = [
   { url: 'stock/macro_stock_template.xlsb', name: 'Macro Stock Template.xlsb', required: true },
@@ -137,6 +160,32 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
             <div className="card-head">
               <h2>2. ตั้งค่าคอลัมน์ผลลัพธ์ ({visibleCols.length}/19)</h2>
               <span className="hint">ซ่อน/แสดง สลับ ▲ ▼ แก้ชื่อ ปรับกว้าง</span>
+            </div>
+            <div className="segmented" style={{ marginBottom: 10 }}>
+              <button
+                type="button"
+                className={config.columns.every((c) => c.label === STOCK_EN_LABELS[c.id]) ? 'active' : ''}
+                onClick={() =>
+                  setConfig((p) => ({
+                    ...p,
+                    columns: p.columns.map((c) => ({ ...c, label: STOCK_EN_LABELS[c.id] || c.label })),
+                  }))
+                }
+              >
+                ชื่อภาษาอังกฤษ (ต้นฉบับ)
+              </button>
+              <button
+                type="button"
+                className={config.columns.every((c) => c.label === STOCK_THAI_LABELS[c.id]) ? 'active' : ''}
+                onClick={() =>
+                  setConfig((p) => ({
+                    ...p,
+                    columns: p.columns.map((c) => ({ ...c, label: STOCK_THAI_LABELS[c.id] || c.label })),
+                  }))
+                }
+              >
+                ชื่อภาษาไทยทั้งหมด
+              </button>
             </div>
             <div className="col-list">
               {config.columns.map((col, idx) => (
