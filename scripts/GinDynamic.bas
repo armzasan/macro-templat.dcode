@@ -265,6 +265,7 @@ Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRo
     Dim srcL As String, lastDstL As String, wVal As Double
     Dim nBreaks As Long, natPages As Long, lastBreakRow As Long
     Dim rowsLast As Long, rowsAvg As Double
+    Dim shp As Shape
 
     descCol = CfgStr(ws, 4, "C")
     orient = LCase$(CfgStr(ws, 9, "portrait"))
@@ -273,7 +274,7 @@ Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRo
     colParts = Split(printColsStr, ",")
     If printWidthsStr <> "" Then wParts = Split(printWidthsStr, ",")
     dataRows = lastRow - 4
-    sumRow = dataRows + 3
+    sumRow = lastRow + 2
 
     On Error Resume Next
     Set wsP = wb.Worksheets(VIEW_SH)
@@ -285,13 +286,33 @@ Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRo
         wsP.Cells.Clear
     End If
 
+    ' Keep rows 1..3 for the Print A4 button (copied from macro sheet so original Thai button & color stay intact)
+    wsP.Rows(1).RowHeight = ws.Rows(1).RowHeight
+    wsP.Rows(2).RowHeight = ws.Rows(2).RowHeight
+    wsP.Rows(3).RowHeight = 8
+    If wsP.Shapes.Count = 0 Then
+        On Error Resume Next
+        For Each shp In ws.Shapes
+            If InStr(1, shp.OnAction, "Print", vbTextCompare) > 0 Then
+                shp.Copy
+                wsP.Paste Destination:=wsP.Range("B1")
+                Exit For
+            End If
+        Next shp
+        Err.Clear
+        On Error GoTo 0
+    End If
+
     dstCol = 0
     labelCol = 0
     For i = LBound(colParts) To UBound(colParts)
         srcL = UCase$(Trim$(colParts(i)))
         If srcL <> "" Then
             dstCol = dstCol + 1
-            ws.Range(srcL & "4:" & srcL & lastRow).Copy Destination:=wsP.Cells(1, dstCol)
+            ' Paste values + formats so calculated BU/Category/Brand values and colors are preserved cleanly
+            ws.Range(srcL & "4:" & srcL & lastRow).Copy
+            wsP.Cells(4, dstCol).PasteSpecial Paste:=xlPasteValuesAndNumberFormats
+            wsP.Cells(4, dstCol).PasteSpecial Paste:=xlPasteFormats
             If srcL = descCol Or (labelCol = 0 And srcL <> "A") Then labelCol = dstCol
             wVal = 0
             If printWidthsStr <> "" Then
@@ -310,9 +331,9 @@ Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRo
     If dstCol = 0 Then Exit Function
     If labelCol = 0 Then labelCol = 1
 
-    wsP.Rows(1).RowHeight = ws.Rows(4).RowHeight
-    For i = 1 To dataRows
-        wsP.Rows(i + 1).RowHeight = ws.Rows(i + 4).RowHeight
+    wsP.Rows(4).RowHeight = ws.Rows(4).RowHeight
+    For i = 5 To lastRow
+        wsP.Rows(i).RowHeight = ws.Rows(i).RowHeight
     Next i
 
     ' Totals row (sum ลัง K / แพ็ค L / ชิ้น M directly into whichever column they were placed in)
@@ -335,18 +356,18 @@ Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRo
         .Borders(xlEdgeBottom).LineStyle = xlDouble
     End With
 
-    lastDstL = Split(wsP.Cells(1, dstCol).Address(True, False), "$")(0)
+    lastDstL = Split(wsP.Cells(4, dstCol).Address(True, False), "$")(0)
     wsP.ResetAllPageBreaks
     wsP.PageSetup.PrintArea = ""
     With wsP.PageSetup
-        .PrintArea = "$A$1:$" & lastDstL & "$" & sumRow
+        .PrintArea = "$A$4:$" & lastDstL & "$" & sumRow
         If orient = "landscape" Then
             .Orientation = xlLandscape
         Else
             .Orientation = xlPortrait
         End If
         .PaperSize = xlPaperA4
-        .PrintTitleRows = "$1:$1"
+        .PrintTitleRows = "$4:$4"
         .Zoom = False
         .FitToPagesWide = 1
         .FitToPagesTall = False
@@ -359,7 +380,7 @@ Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRo
     If natPages > 1 Then
         lastBreakRow = wsP.HPageBreaks(nBreaks).Location.Row
         rowsLast = sumRow - lastBreakRow + 1
-        rowsAvg = sumRow / natPages
+        rowsAvg = (sumRow - 3) / natPages
         If rowsLast < rowsAvg * 0.5 Then
             wsP.PageSetup.FitToPagesTall = natPages - 1
         End If
