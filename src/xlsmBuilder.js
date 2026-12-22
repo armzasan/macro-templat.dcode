@@ -172,8 +172,7 @@ export async function customizeOriginalGinXlsm(
       const rebuiltAtoS = colLetters
         .map((l, idx) => {
           const c = customByOrigLetter[l] || DEFAULT_GIN_COLUMNS[idx];
-          const displayLabel = c.enabled ? c.label : `${c.label} (ไม่พิมพ์)`;
-          return `<c r="${l}4"${origCellStyles[l] || ''} t="inlineStr"><is><t>${escapeXml(displayLabel)}</t></is></c>`;
+          return `<c r="${l}4"${origCellStyles[l] || ''} t="inlineStr"><is><t>${escapeXml(c.label)}</t></is></c>`;
         })
         .join('');
       const openTag = r4.match(/^<row r="4"[^>]*>/)[0];
@@ -183,18 +182,8 @@ export async function customizeOriginalGinXlsm(
       xml = xml.replace(r4, `${openTag}${rebuiltAtoS}${tailCells}</row>`);
     }
 
-    // 1b. Show active Print A4 column order in B3 so users immediately see their custom layout on open
     const enabledCols = config.columns.slice(0, 19).filter((c) => c.enabled && origLettersById[c.id]);
     const printList = enabledCols.length ? enabledCols : DEFAULT_GIN_COLUMNS.filter((c) => c.printable);
-    const summaryText = `ตั้งค่าพิมพ์ A4 (${printList.length} คอลัมน์): ${printList.map((c) => c.label).join(' → ')} | วางข้อมูล DCODE ที่ B5 ตามปกติ`;
-    xml = xml.replace(
-      /<c r="B3"([^>]*?)(?:\/>|>[\s\S]*?<\/c>)/,
-      (full, attrs) => {
-        const sm = attrs.match(/s="[^"]+"/);
-        const sAttr = sm ? ` ${sm[0]}` : '';
-        return `<c r="B3"${sAttr} t="inlineStr"><is><t>${escapeXml(summaryText)}</t></is></c>`;
-      },
-    );
 
     // 2. Expand Product master lookup range in macro formulas if uploaded list exceeds 149 rows
     if (pmEndRow > 150) {

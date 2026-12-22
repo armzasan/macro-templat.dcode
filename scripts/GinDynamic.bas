@@ -177,6 +177,11 @@ Sub btnSortGIN_Click()
         End If
     Next c
 
+    stepTag = "build custom view sheet"
+    Dim wsView As Worksheet, vCols As Long, vSumRow As Long
+    Set wsView = BuildGinViewSheet(ActiveWorkbook, ws, lastRow, vCols, vSumRow)
+    If Not wsView Is Nothing Then wsView.Activate
+
     stepTag = "done"
     Application.ScreenUpdating = True
     If nMissSI + nMissPM > 0 Then
@@ -250,52 +255,35 @@ Private Function RankOf(v As Variant, arr As Variant) As Long
     RankOf = 9999
 End Function
 
-Sub btnPrintA4_Click()
-    Dim wb As Workbook, ws As Worksheet, wsP As Worksheet
-    Dim lastRow As Long, rSku As Long, rDesc As Long, dataRows As Long, sumRow As Long
+Private Function BuildGinViewSheet(wb As Workbook, ws As Worksheet, ByVal lastRow As Long, _
+                                   ByRef outDstCol As Long, ByRef outSumRow As Long) As Worksheet
+    Const VIEW_SH As String = "GIN_Print"
+    Dim wsP As Worksheet
+    Dim descCol As String, orient As String, printColsStr As String, printWidthsStr As String
+    Dim colParts() As String, wParts() As String
+    Dim i As Long, dstCol As Long, labelCol As Long, dataRows As Long, sumRow As Long
+    Dim srcL As String, lastDstL As String, wVal As Double
     Dim nBreaks As Long, natPages As Long, lastBreakRow As Long
     Dim rowsLast As Long, rowsAvg As Double
-    Dim skuCol As String, descCol As String, orient As String
-    Dim printColsStr As String, printWidthsStr As String
-    Dim colParts() As String, wParts() As String
-    Dim i As Long, dstCol As Long, labelCol As Long
-    Dim srcL As String, lastDstL As String, wVal As Double
 
-    Set wb = ActiveWorkbook
-    Set ws = wb.Worksheets(SH)
-    skuCol = CfgStr(ws, 2, "E")
     descCol = CfgStr(ws, 4, "C")
     orient = LCase$(CfgStr(ws, 9, "portrait"))
     printColsStr = CfgStr(ws, 14, "A,B,C,D,G,E,K,L,M")
     printWidthsStr = CfgStr(ws, 15, "")
-
-    rSku = ws.Cells(ws.Rows.Count, skuCol).End(xlUp).Row
-    rDesc = ws.Cells(ws.Rows.Count, descCol).End(xlUp).Row
-    lastRow = IIf(rSku > rDesc, rSku, rDesc)
-    If lastRow < 5 Then
-#If Mac Then
-        MsgBox "No GIN data to print.", vbExclamation
-#Else
-        MsgBox CStr(ws.Range("AA6").Value), vbExclamation
-#End If
-        Exit Sub
-    End If
-
     colParts = Split(printColsStr, ",")
     If printWidthsStr <> "" Then wParts = Split(printWidthsStr, ",")
     dataRows = lastRow - 4
     sumRow = dataRows + 3
 
-    On Error GoTo Cleanup
-    Application.ScreenUpdating = False
-    Application.Calculate
-
-    ' Build a clean temporary print sheet in the user's chosen column order (so macro sheet B:O stays fixed for DCODE paste)
-    Set wsP = wb.Worksheets.Add(After:=ws)
     On Error Resume Next
-    wsP.Name = "_GIN_PRINT_TMP"
-    Err.Clear
-    On Error GoTo Cleanup
+    Set wsP = wb.Worksheets(VIEW_SH)
+    On Error GoTo 0
+    If wsP Is Nothing Then
+        Set wsP = wb.Worksheets.Add(After:=ws)
+        wsP.Name = VIEW_SH
+    Else
+        wsP.Cells.Clear
+    End If
 
     dstCol = 0
     labelCol = 0
@@ -319,7 +307,7 @@ Sub btnPrintA4_Click()
         End If
     Next i
     Application.CutCopyMode = False
-    If dstCol = 0 Then GoTo Cleanup
+    If dstCol = 0 Then Exit Function
     If labelCol = 0 Then labelCol = 1
 
     wsP.Rows(1).RowHeight = ws.Rows(4).RowHeight
@@ -348,7 +336,6 @@ Sub btnPrintA4_Click()
     End With
 
     lastDstL = Split(wsP.Cells(1, dstCol).Address(True, False), "$")(0)
-    wsP.Activate
     wsP.ResetAllPageBreaks
     wsP.PageSetup.PrintArea = ""
     With wsP.PageSetup
@@ -378,19 +365,45 @@ Sub btnPrintA4_Click()
         End If
     End If
 
+    outDstCol = dstCol
+    outSumRow = sumRow
+    Set BuildGinViewSheet = wsP
+End Function
+
+Sub btnPrintA4_Click()
+    Dim wb As Workbook, ws As Worksheet, wsP As Worksheet
+    Dim lastRow As Long, rSku As Long, rDesc As Long
+    Dim dstCol As Long, sumRow As Long
+    Dim skuCol As String, descCol As String
+
+    Set wb = ActiveWorkbook
+    Set ws = wb.Worksheets(SH)
+    skuCol = CfgStr(ws, 2, "E")
+    descCol = CfgStr(ws, 4, "C")
+
+    rSku = ws.Cells(ws.Rows.Count, skuCol).End(xlUp).Row
+    rDesc = ws.Cells(ws.Rows.Count, descCol).End(xlUp).Row
+    lastRow = IIf(rSku > rDesc, rSku, rDesc)
+    If lastRow < 5 Then
+#If Mac Then
+        MsgBox "No GIN data to print.", vbExclamation
+#Else
+        MsgBox CStr(ws.Range("AA6").Value), vbExclamation
+#End If
+        Exit Sub
+    End If
+
+    On Error GoTo Cleanup
+    Application.ScreenUpdating = False
+    Application.Calculate
+
+    Set wsP = BuildGinViewSheet(wb, ws, lastRow, dstCol, sumRow)
+    If wsP Is Nothing Then GoTo Cleanup
+    wsP.Activate
     Application.ScreenUpdating = True
     Application.Dialogs(xlDialogPrint).Show
 
 Cleanup:
-    Application.ScreenUpdating = False
-    If Not wsP Is Nothing Then
-        Application.DisplayAlerts = False
-        On Error Resume Next
-        wsP.Delete
-        On Error GoTo 0
-        Application.DisplayAlerts = True
-    End If
-    ws.Activate
     Application.ScreenUpdating = True
     If Err.Number <> 0 Then
         MsgBox "Error: " & Err.Description, vbCritical
