@@ -1,7 +1,7 @@
 {
   "pana": {
     "allowEdit": true,
-    "allowDownload": true,
+    "allowDownload": false,
     "note": "ปิดชั่วคราว"
   },
   "gin": {
@@ -24,16 +24,16 @@
   },
   "_announcement": {
     "enabled": false,
-    "title": "ปิด ใบเรียง GIn  และ  macro stock",
-    "message": "จะอัพเดทในส่วนของ product  sq ให้ ขออภัยในความไม่สะดวก",
-    "updatedAt": "17/12/2569 14:23"
+    "title": "ปิด ใบเรียง GIn",
+    "message": "กำลังอัพเดทในส่วนของ ไม่มีการรวมลังแพ็คชิ้นให้ ช่องประเภทการชำระเงินไม่ถูกต้อง ขึ้นเป็นเงินสดหมด",
+    "updatedAt": "22/12/2569 13:46"
   },
   "_maintenance": {
     "enabled": false,
     "title": "new version ic coming",
     "message": "จะอัพเดทในส่วนของ ui-ux ใหม่",
     "eta": "อัพเดทใช้เวลา 4 ชั่วโมง",
-    "updatedAt": "17/12/2569 14:23"
+    "updatedAt": "22/12/2569 13:46"
   },
   "_extraModules": [],
   "_panaAdmin": {
