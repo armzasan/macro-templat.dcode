@@ -177,9 +177,11 @@ export function buildRowFormula(col, row, layout, formulaOverrides = null) {
       .replaceAll('{DELIVERY_DATE}', dRef);
   }
 
-  const outletDays = `INDEX(outlet!$T$2:$T$${outEnd},MATCH(INDEX(tran!$B:$B,${p}),outlet!$F$2:$F$${outEnd},0))`;
-  const outletLimit = `INDEX(outlet!$U$2:$U$${outEnd},MATCH(INDEX(tran!$B:$B,${p}),outlet!$F$2:$F$${outEnd},0))`;
-  const hasCredit = `AND(IFERROR(${outletDays},"")<>"",IFERROR(${outletLimit},"")<>"")`;
+  const outletCodeExpr = `INDEX(tran!$B:$B,${p})`;
+  const outletMatch = `IFERROR(MATCH(TRIM(${outletCodeExpr}),outlet!$F:$F,0),MATCH(VALUE(${outletCodeExpr}),outlet!$F:$F,0))`;
+  const outletDays = `INDEX(outlet!$T:$T,${outletMatch})`;
+  const outletLimit = `INDEX(outlet!$U:$U,${outletMatch})`;
+  const hasCredit = `AND(IFERROR(VALUE(${outletDays}),0)>0,IFERROR(VALUE(${outletLimit}),0)>0)`;
 
   switch (col.id) {
     case 'seq':

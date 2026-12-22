@@ -289,9 +289,9 @@ Sub btnPrintA4_Click()
 
     ws.Range("A" & sumRow & ":" & lastPrintCol & sumRow).ClearContents
     ws.Range(descCol & sumRow).Value = CStr(ws.Range("AA5").Value)
-    ws.Range(caseCol & sumRow).Value = ws.Range("R1").Value
-    ws.Range(packCol & sumRow).Value = ws.Range("R2").Value
-    ws.Range(pieceCol & sumRow).Value = ws.Range("R3").Value
+    ws.Range(caseCol & sumRow).Value = Application.WorksheetFunction.Sum(ws.Range(caseCol & "5:" & caseCol & lastRow))
+    ws.Range(packCol & sumRow).Value = Application.WorksheetFunction.Sum(ws.Range(packCol & "5:" & packCol & lastRow))
+    ws.Range(pieceCol & sumRow).Value = Application.WorksheetFunction.Sum(ws.Range(pieceCol & "5:" & pieceCol & lastRow))
     With ws.Range("A" & sumRow & ":" & lastPrintCol & sumRow)
         .Font.Bold = True
         .Borders(xlEdgeTop).LineStyle = xlContinuous
@@ -331,15 +331,8 @@ Sub btnPrintA4_Click()
     End If
 
     Application.ScreenUpdating = True
-#If Mac Then
+    ' Must use modal xlDialogPrint on both Mac & Windows; ExecuteMso("FilePrint") is async on Windows and lets Cleanup clear sumRow before printing
     Application.Dialogs(xlDialogPrint).Show
-#Else
-    Application.CommandBars.ExecuteMso "FilePrint"
-    If Err.Number <> 0 Then
-        Err.Clear
-        Application.Dialogs(xlDialogPrint).Show
-    End If
-#End If
 
 Cleanup:
     If sumRow > 0 Then

@@ -335,6 +335,17 @@ export async function customizeOriginalGinXlsm(
     }
   }
 
+  // 7. Upgrade pana sheet (sheet7.xml) outlet lookup from 4000 rows to full column so credit stores past row 4000 are never missed
+  const sheet7 = zip.file('xl/worksheets/sheet7.xml');
+  if (sheet7) {
+    let xml7 = await sheet7.async('string');
+    xml7 = xml7
+      .replaceAll('outlet!$F$2:$F$4000', 'outlet!$F:$F')
+      .replaceAll('outlet!$T$2:$T$4000', 'outlet!$T:$T')
+      .replaceAll('outlet!$U$2:$U$4000', 'outlet!$U:$U');
+    zip.file('xl/worksheets/sheet7.xml', xml7);
+  }
+
   return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
 }
 
