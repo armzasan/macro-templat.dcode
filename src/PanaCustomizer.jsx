@@ -81,9 +81,17 @@ export default function PanaCustomizer({ onBack, adminSettings, allowDownload = 
         return rows.slice(1).filter((r) => r.some((v) => v !== '' && v !== null && v !== undefined));
       };
       const tranRows = readRows('tran');
-      const outletRows = readRows('outlet');
+      let outletRows = readRows('outlet');
+      if (!outletRows.length && !tranRows.length && wb.SheetNames.length > 0) {
+        // Standalone "Outlet and PJP Master" file (single-sheet export from DCODE)
+        outletRows = readRows(wb.SheetNames[0]);
+      }
       setImportedData({ fileName: file.name, tranRows, outletRows });
-      setImportStatus(`นำเข้าแล้ว: ${file.name} (tran ${tranRows.length} แถว, outlet ${outletRows.length} แถว)`);
+      setImportStatus(
+        tranRows.length
+          ? `นำเข้าแล้ว: ${file.name} (tran ${tranRows.length} แถว, outlet ${outletRows.length} แถว)`
+          : `แนบแล้ว: ${file.name} (outlet ${outletRows.length} ร้าน)`,
+      );
     } catch (err) {
       setImportStatus(`อ่านไฟล์ไม่สำเร็จ: ${err.message}`);
     }
@@ -154,8 +162,10 @@ export default function PanaCustomizer({ onBack, adminSettings, allowDownload = 
         </div>
         <div className="topbar-actions">
           <label className="btn btn-secondary">
-            นำเข้าข้อมูลเดิม (.xlsb / .xlsx)
-            <input type="file" accept=".xlsb,.xlsx,.xls" onChange={handleImportFile} hidden />
+            {importedData?.outletRows?.length
+              ? `Outlet & PJP Master (${importedData.outletRows.length}) ✓`
+              : 'แนบ Outlet and PJP Master (.xlsx / .xlsb)'}
+            <input type="file" accept=".xlsb,.xlsx,.xls,.csv" onChange={handleImportFile} hidden />
           </label>
           <button type="button" className="btn btn-ghost" onClick={resetDefault}>
             รีเซ็ตค่าเริ่มต้น
