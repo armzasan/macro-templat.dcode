@@ -134,7 +134,7 @@ const sampleSeq = [
   [99998888, 'CAT_TEST', 'SUB_TEST', 'BRAND_TEST', 'PACK_TEST', 'VAR_TEST'],
 ];
 const customGinBytes = await customizeOriginalGinXlsm(ginOrig, ginCustom, manyPm, null, sampleSeq, {
-  Q: '="CUSTOM_BU_FORMULA"',
+  R: '="CUSTOM_CAT_FORMULA"',
 });
 const customGinZip = await JSZip.loadAsync(customGinBytes);
 assert.ok(customGinZip.file('xl/vbaProject.bin'), 'vbaProject.bin preserved');
@@ -142,7 +142,7 @@ assert.ok(customGinZip.file('xl/styles.xml'), 'original styles.xml preserved');
 const s2Xml = await customGinZip.file('xl/worksheets/sheet2.xml').async('string');
 assert.ok(s2Xml.includes('ชื่อสินค้าใหม่'), 'col C header renamed');
 assert.ok(s2Xml.includes('$A$2:$A$181'), 'Product master lookup range expanded to row 181');
-assert.ok(s2Xml.includes('&quot;CUSTOM_BU_FORMULA&quot;'), 'Admin GIN formula override applied to Q5:Q604');
+assert.ok(s2Xml.includes('&quot;CUSTOM_CAT_FORMULA&quot;'), 'Admin GIN formula override applied to R5:R604');
 assert.ok(s2Xml.includes('r="AB14"') && !s2Xml.includes('AB14" t="inlineStr"><is><t>A,B,'), 'hidden col B excluded from AB14 print order');
 const pmXml = await customGinZip.file('xl/worksheets/sheet4.xml').async('string');
 assert.ok(pmXml.includes('BRAND_179'), '180th Product master row written');
