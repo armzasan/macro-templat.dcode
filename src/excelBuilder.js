@@ -712,6 +712,21 @@ export function buildWorkbook(config, importedData = null) {
     }
   }
 
+  // Highlight credit stores ("ชำระเงินภายใน ...") in bold red text (no fill, keeps B&W printing crisp)
+  if (L.byId.paymentType) {
+    const payCol = L.byId.paymentType.colLetter;
+    pana.addConditionalFormatting({
+      ref: `A${L.dataStartRow}:${L.lastPrintCol}${L.dataEndRow}`,
+      rules: [
+        {
+          type: 'expression',
+          formulae: [`ISNUMBER(SEARCH("ชำระเงินภายใน",$${payCol}${L.dataStartRow}))`],
+          style: { font: { color: { argb: 'FFDC2626' }, bold: true } },
+        },
+      ],
+    });
+  }
+
   // Auto-list helper columns on pana (rows 2..200 for dropdowns, plus full sourceRows for dateStd/driverPerRow)
   // shortcut: dropdown lists cap at 200 unique drivers/dates/GINs; increase if a branch exceeds 200 unique entries
   const listLimit = Math.min(200, L.sourceRows);
