@@ -395,14 +395,17 @@ export default function App() {
     const acc = getAccess('pana');
     if (!acc.allowEdit) return renderLocked('01 ออกแบบฟอร์มส่งเงิน Excel (ใบปะหน้า)', acc.note);
     return (
-      <Suspense fallback={lazyFallback}>
-        <PanaCustomizer
-          adminSettings={mergedAdminSettings}
-          allowDownload={acc.allowDownload}
-          downloadNote={acc.note}
-          onBack={() => navigate('home')}
-        />
-      </Suspense>
+      <>
+        {adminPreviewBanner}
+        <Suspense fallback={lazyFallback}>
+          <PanaCustomizer
+            adminSettings={mergedAdminSettings}
+            allowDownload={acc.allowDownload}
+            downloadNote={acc.note}
+            onBack={() => navigate('home')}
+          />
+        </Suspense>
+      </>
     );
   }
 
@@ -410,14 +413,17 @@ export default function App() {
     const acc = getAccess('gin');
     if (!acc.allowEdit) return renderLocked('02 ใบเรียง GIN', acc.note);
     return (
-      <Suspense fallback={lazyFallback}>
-        <GinCustomizer
-          adminSettings={mergedAdminSettings}
-          allowDownload={acc.allowDownload}
-          downloadNote={acc.note}
-          onBack={() => navigate('home')}
-        />
-      </Suspense>
+      <>
+        {adminPreviewBanner}
+        <Suspense fallback={lazyFallback}>
+          <GinCustomizer
+            adminSettings={mergedAdminSettings}
+            allowDownload={acc.allowDownload}
+            downloadNote={acc.note}
+            onBack={() => navigate('home')}
+          />
+        </Suspense>
+      </>
     );
   }
 
@@ -425,26 +431,32 @@ export default function App() {
     const acc = getAccess('stock');
     if (!acc.allowEdit) return renderLocked('03 Macro Stock', acc.note);
     return (
-      <Suspense fallback={lazyFallback}>
-        <StockCustomizer
-          adminSettings={adminSettings}
-          allowDownload={acc.allowDownload}
-          downloadNote={acc.note}
-          onBack={() => navigate('home')}
-        />
-      </Suspense>
+      <>
+        {adminPreviewBanner}
+        <Suspense fallback={lazyFallback}>
+          <StockCustomizer
+            adminSettings={adminSettings}
+            allowDownload={acc.allowDownload}
+            downloadNote={acc.note}
+            onBack={() => navigate('home')}
+          />
+        </Suspense>
+      </>
     );
   }
 
   if (active === 'guide') {
     return (
-      <Suspense fallback={lazyFallback}>
-        <GuidePage
-          sectionId={route.sub}
-          onSelectSection={(id) => navigate(id ? `guide/${id}` : 'guide')}
-          onBack={() => navigate('home')}
-        />
-      </Suspense>
+      <>
+        {adminPreviewBanner}
+        <Suspense fallback={lazyFallback}>
+          <GuidePage
+            sectionId={route.sub}
+            onSelectSection={(id) => navigate(id ? `guide/${id}` : 'guide')}
+            onBack={() => navigate('home')}
+          />
+        </Suspense>
+      </>
     );
   }
 
