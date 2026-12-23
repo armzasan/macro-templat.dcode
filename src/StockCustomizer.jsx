@@ -171,7 +171,7 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
               <span>แนบไฟล์ตัวอย่างรายวัน (ถ้าไม่ได้อัปโหลดเอง)</span>
             </label>
             <label className="field" style={{ marginTop: 10 }}>
-              <span>แนบ Inventory Summary Listing.xlsx (ไม่บังคับ)</span>
+              <span>แนบ Inventory Summary Listing.xlsx</span>
               <input
                 type="file"
                 accept=".xlsx,.xls"
@@ -187,7 +187,7 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
               )}
             </label>
             <label className="field" style={{ marginTop: 8 }}>
-              <span>แนบ Stock in Dcode.xlsx (ไม่บังคับ)</span>
+              <span>แนบ Stock in Dcode.xlsx</span>
               <input
                 type="file"
                 accept=".xlsx,.xls"

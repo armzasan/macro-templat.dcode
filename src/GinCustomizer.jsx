@@ -179,7 +179,7 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
               </div>
             </label>
             <label className="field" style={{ marginTop: 10 }}>
-              <span>แนบไฟล์ Stock Inquiry ll (ไม่บังคับ)</span>
+              <span>แนบไฟล์ Stock Inquiry ll</span>
               <input
                 type="file"
                 accept=".xlsx,.xlsb,.xlsm,.xls,.csv"
