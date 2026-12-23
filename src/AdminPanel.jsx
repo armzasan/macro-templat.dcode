@@ -465,11 +465,18 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
   };
 
   const handleResetAll = () => {
-    const fresh = { defaults: {}, formulaOverrides: {}, ginProductMaster: [], stockProductSequence: null, moduleStatus: {} };
+    const fresh = {
+      defaults: {},
+      formulaOverrides: {},
+      ginFormulas: {},
+      ginProductMaster: [],
+      stockProductSequence: null,
+      moduleStatus: {},
+    };
     setDraft(fresh);
     saveAdminSettings(fresh);
     onSave(fresh);
-    setSavedMsg('รีเซ็ตกลับเป็นค่าและสูตรเริ่มต้นแล้ว');
+    setSavedMsg('รีเซ็ตกลับเป็นค่าและสูตรเริ่มต้นแล้ว (กดเผยแพร่ขึ้นเว็บหากต้องการล้างค่าบนเว็บด้วย)');
   };
 
   const handleUploadStockSeq = async (e) => {
@@ -1185,11 +1192,30 @@ export default function AdminPanel({ settings, remoteStatus = {}, onSave, onPubl
                     <button
                       type="button"
                       className="btn btn-secondary"
-                      onClick={() => {
+                      disabled={publishing}
+                      onClick={async () => {
                         const next = { ...draft, ginProductMaster: [] };
                         setDraft(next);
                         saveAdminSettings(next);
                         onSave(next);
+                        const token = ghToken.trim();
+                        if (token) {
+                          setPublishing(true);
+                          try {
+                            await githubDeleteFile(
+                              token,
+                              'public/gin_product_master.json',
+                              'Revert GIN Product master to original template',
+                            );
+                            setSavedMsg('กลับไปใช้ Product master ต้นฉบับบนเว็บเรียบร้อย ✓ (มีผลใน ~1 นาที)');
+                          } catch (err) {
+                            setSavedMsg(`ล้างเฉพาะเครื่องนี้แล้ว (ลบไฟล์บน GitHub ไม่สำเร็จ: ${err.message})`);
+                          } finally {
+                            setPublishing(false);
+                          }
+                        } else {
+                          setSavedMsg('กลับไปใช้ต้นฉบับเฉพาะเครื่องนี้แล้ว (ใส่ GitHub Token เพื่อล้างบนเว็บด้วย)');
+                        }
                       }}
                     >
                       กลับไปใช้ต้นฉบับ

@@ -47,10 +47,10 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
   const handleExport = async () => {
     setExporting(true);
     try {
-      const res = await fetch(`${import.meta.env.BASE_URL}gin_template.xlsm`);
+      const res = await fetch(`${import.meta.env.BASE_URL}gin_template.xlsm`, { cache: 'no-store' });
       if (!res.ok) throw new Error('ไม่พบไฟล์ต้นฉบับ gin_template.xlsm');
       const buf = await res.arrayBuffer();
-      const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject_gin.bin`).catch(() => null);
+      const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject_gin.bin`, { cache: 'no-store' }).catch(() => null);
       const vbaBuf = vbaRes?.ok ? await vbaRes.arrayBuffer() : null;
       let seqRows = null;
       try {

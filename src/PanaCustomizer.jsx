@@ -107,7 +107,7 @@ export default function PanaCustomizer({ onBack, adminSettings, allowDownload = 
       const safeTitle = (config.title || 'pana_template').replace(/[^\u0E00-\u0E7Fa-zA-Z0-9_-]+/g, '_');
 
       if (format === 'xlsm') {
-        const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject.bin`);
+        const vbaRes = await fetch(`${import.meta.env.BASE_URL}vbaProject.bin`, { cache: 'no-store' });
         if (!vbaRes.ok) throw new Error('ไม่พบไฟล์ vbaProject.bin');
         const vbaBuf = await vbaRes.arrayBuffer();
         const panaSheetIndex = config.includeAlldr !== false ? 2 : 1;
