@@ -133,9 +133,19 @@ const sampleSeq = [
   ['Material', 'Category', 'SubcCategory', 'Brand', 'PackSize', 'Variant'],
   [99998888, 'CAT_TEST', 'SUB_TEST', 'BRAND_TEST', 'PACK_TEST', 'VAR_TEST'],
 ];
-const customGinBytes = await customizeOriginalGinXlsm(ginOrig, ginCustom, manyPm, null, sampleSeq, {
-  R: '="CUSTOM_CAT_FORMULA"',
-});
+const sampleSi = [
+  ['Category', 'Brand', 'Product Code'],
+  ['FABRIC CLEANING', 'OMO', '62743715-01'],
+];
+const customGinBytes = await customizeOriginalGinXlsm(
+  ginOrig,
+  ginCustom,
+  manyPm,
+  null,
+  sampleSeq,
+  { R: '="CUSTOM_CAT_FORMULA"' },
+  sampleSi,
+);
 const customGinZip = await JSZip.loadAsync(customGinBytes);
 assert.ok(customGinZip.file('xl/vbaProject.bin'), 'vbaProject.bin preserved');
 assert.ok(customGinZip.file('xl/styles.xml'), 'original styles.xml preserved');
@@ -150,6 +160,8 @@ const seqXml = await customGinZip.file('xl/worksheets/sheet3.xml').async('string
 assert.ok(seqXml.includes('<v>99998888</v>') && seqXml.includes('BRAND_TEST'), 'Product Sequence HPC patched into sheet3.xml');
 const s7Xml = await customGinZip.file('xl/worksheets/sheet7.xml').async('string');
 assert.ok(s7Xml.includes('outlet!$F:$F') && !s7Xml.includes('outlet!$F$2:$F$4000'), 'sheet7 pana upgraded to full outlet column');
+const s5Xml = await customGinZip.file('xl/worksheets/sheet5.xml').async('string');
+assert.ok(s5Xml.includes('62743715-01'), 'user Stock Inquiry ll patched into sheet5.xml');
 
 // 8. Reordering GIN columns keeps macro sheet B:O fixed for DCODE paste and writes print order into AB14/AB15
 const ginReorder = structuredClone(DEFAULT_GIN_CONFIG);

@@ -132,6 +132,38 @@ function escapeXml(val) {
     .replaceAll('"', '&quot;');
 }
 
+function buildSheetDataXml(rows, maxCols = 0) {
+  const colLetters = [];
+  const limit = maxCols || Math.max(...rows.map((r) => r.length), 1);
+  for (let i = 0; i < limit; i++) {
+    let n = i + 1;
+    let s = '';
+    while (n > 0) {
+      const rem = (n - 1) % 26;
+      s = String.fromCharCode(65 + rem) + s;
+      n = Math.floor((n - 1) / 26);
+    }
+    colLetters.push(s);
+  }
+  const rowXmls = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const rowNum = i + 1;
+    let cells = '';
+    for (let ci = 0; ci < limit; ci++) {
+      const val = r[ci];
+      if (val === '' || val === null || val === undefined) continue;
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        cells += `<c r="${colLetters[ci]}${rowNum}"><v>${val}</v></c>`;
+      } else {
+        cells += `<c r="${colLetters[ci]}${rowNum}" t="inlineStr"><is><t>${escapeXml(val)}</t></is></c>`;
+      }
+    }
+    rowXmls.push(`<row r="${rowNum}">${cells}</row>`);
+  }
+  return { sheetData: `<sheetData>${rowXmls.join('')}</sheetData>`, lastCol: colLetters[limit - 1] };
+}
+
 export async function customizeOriginalGinXlsm(
   templateBuffer,
   config,
@@ -139,6 +171,7 @@ export async function customizeOriginalGinXlsm(
   vbaGinBuffer = null,
   seqRows = null,
   ginFormulas = null,
+  stockInquiryRows = null,
 ) {
   const zip = await JSZip.loadAsync(templateBuffer);
   if (vbaGinBuffer) {
@@ -265,26 +298,22 @@ export async function customizeOriginalGinXlsm(
     const sheet3 = zip.file('xl/worksheets/sheet3.xml');
     if (sheet3) {
       let xml3 = await sheet3.async('string');
-      const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
-      const rowXmls = [];
-      for (let i = 0; i < seqRows.length; i++) {
-        const r = seqRows[i];
-        const rowNum = i + 1;
-        let cells = '';
-        for (let ci = 0; ci < cols.length; ci++) {
-          const val = r[ci];
-          if (val === '' || val === null || val === undefined) continue;
-          if (typeof val === 'number' && Number.isFinite(val)) {
-            cells += `<c r="${cols[ci]}${rowNum}"><v>${val}</v></c>`;
-          } else {
-            cells += `<c r="${cols[ci]}${rowNum}" t="inlineStr"><is><t>${escapeXml(val)}</t></is></c>`;
-          }
-        }
-        rowXmls.push(`<row r="${rowNum}">${cells}</row>`);
-      }
-      xml3 = xml3.replace(/<sheetData>[\s\S]*?<\/sheetData>/, `<sheetData>${rowXmls.join('')}</sheetData>`);
+      const { sheetData } = buildSheetDataXml(seqRows, 6);
+      xml3 = xml3.replace(/<sheetData>[\s\S]*?<\/sheetData>/, sheetData);
       xml3 = xml3.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:F${seqRows.length}"/>`);
       zip.file('xl/worksheets/sheet3.xml', xml3);
+    }
+  }
+
+  // 6b. Patch Stock Inquiry ll (sheet5.xml) if user attached their own Stock Inquiry file
+  if (stockInquiryRows?.length) {
+    const sheet5 = zip.file('xl/worksheets/sheet5.xml');
+    if (sheet5) {
+      let xml5 = await sheet5.async('string');
+      const { sheetData, lastCol } = buildSheetDataXml(stockInquiryRows);
+      xml5 = xml5.replace(/<sheetData>[\s\S]*?<\/sheetData>/, sheetData);
+      xml5 = xml5.replace(/<dimension ref="[^"]*"\/>/, `<dimension ref="A1:${lastCol}${stockInquiryRows.length}"/>`);
+      zip.file('xl/worksheets/sheet5.xml', xml5);
     }
   }
 

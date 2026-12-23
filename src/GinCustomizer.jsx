@@ -8,6 +8,7 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
   const [config, setConfig] = useState(() => structuredClone(DEFAULT_GIN_CONFIG));
   const [exporting, setExporting] = useState(false);
   const [remotePm, setRemotePm] = useState([]);
+  const [stockInqFile, setStockInqFile] = useState(null);
 
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}gin_product_master.json`, { cache: 'no-store' })
@@ -76,6 +77,14 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
       } catch {
         seqRows = null;
       }
+      let stockInquiryRows = null;
+      if (stockInqFile) {
+        const wbSi = XLSX.read(new Uint8Array(await stockInqFile.arrayBuffer()), { type: 'array' });
+        const wsSi = wbSi.Sheets['Stock Inquiry ll'] || wbSi.Sheets[wbSi.SheetNames[0]];
+        stockInquiryRows = XLSX.utils
+          .sheet_to_json(wsSi, { header: 1, raw: true, defval: '' })
+          .filter((r) => r.some((v) => v !== '' && v !== null && v !== undefined));
+      }
       const outBytes = await customizeOriginalGinXlsm(
         buf,
         config,
@@ -83,6 +92,7 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
         vbaBuf,
         seqRows,
         adminSettings?.ginFormulas || null,
+        stockInquiryRows,
       );
       const blob = new Blob([outBytes], {
         type: 'application/vnd.ms-excel.sheet.macroEnabled.12',
@@ -148,7 +158,7 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
       <div className="workspace">
         <aside className="sidebar">
           <section className="card">
-            <h2>1. ตั้งค่าหน้ากระดาษ</h2>
+            <h2>1. ตั้งค่าหน้ากระดาษ & แนบไฟล์</h2>
             <label className="field">
               <span>แนวกระดาษตอนพิมพ์ (A4)</span>
               <div className="segmented">
@@ -167,6 +177,22 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
                   แนวตั้ง (Portrait)
                 </button>
               </div>
+            </label>
+            <label className="field" style={{ marginTop: 10 }}>
+              <span>แนบไฟล์ Stock Inquiry ll (ไม่บังคับ)</span>
+              <input
+                type="file"
+                accept=".xlsx,.xlsb,.xlsm,.xls,.csv"
+                onChange={(e) => setStockInqFile(e.target.files?.[0] || null)}
+              />
+              {stockInqFile && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#15803d', marginTop: 4 }}>
+                  <span>แนบแล้ว: {stockInqFile.name}</span>
+                  <button type="button" className="link-btn" style={{ color: '#dc2626' }} onClick={() => setStockInqFile(null)}>
+                    ลบ
+                  </button>
+                </div>
+              )}
             </label>
           </section>
 

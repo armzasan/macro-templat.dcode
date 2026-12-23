@@ -39,6 +39,8 @@ const STOCK_FILES = [
 export default function StockCustomizer({ onBack, adminSettings, allowDownload = true, downloadNote = '' }) {
   const [config, setConfig] = useState(() => structuredClone(DEFAULT_STOCK_CONFIG));
   const [exporting, setExporting] = useState(false);
+  const [userInvFile, setUserInvFile] = useState(null);
+  const [userStockFile, setUserStockFile] = useState(null);
   const customSeq = adminSettings?.stockProductSequence || null;
 
   const visibleCols = useMemo(
@@ -69,9 +71,23 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
     try {
       const zip = new JSZip();
       const folder = zip.folder('Macro Covert stock 8.2');
-      const filesToPack = STOCK_FILES.filter((f) => f.required || config.includeSampleDaily);
+      const filesToPack = STOCK_FILES.filter(
+        (f) =>
+          f.required ||
+          config.includeSampleDaily ||
+          (f.name === 'Inventory Summary Listing.xlsx' && userInvFile) ||
+          (f.name === 'Stock in Dcode.xlsx' && userStockFile),
+      );
 
       for (const f of filesToPack) {
+        if (f.name === 'Inventory Summary Listing.xlsx' && userInvFile) {
+          folder.file(f.name, new Uint8Array(await userInvFile.arrayBuffer()));
+          continue;
+        }
+        if (f.name === 'Stock in Dcode.xlsx' && userStockFile) {
+          folder.file(f.name, new Uint8Array(await userStockFile.arrayBuffer()));
+          continue;
+        }
         if (f.name === 'Product Sequence HPC.xlsx' && customSeq?.base64) {
           folder.file(f.name, customSeq.base64, { base64: true });
           continue;
@@ -152,7 +168,39 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
                 checked={config.includeSampleDaily}
                 onChange={(e) => setConfig((p) => ({ ...p, includeSampleDaily: e.target.checked }))}
               />
-              <span>แนบไฟล์ตัวอย่างรายวัน (Inventory Summary + Stock in Dcode)</span>
+              <span>แนบไฟล์ตัวอย่างรายวัน (ถ้าไม่ได้อัปโหลดเอง)</span>
+            </label>
+            <label className="field" style={{ marginTop: 10 }}>
+              <span>แนบ Inventory Summary Listing.xlsx (ไม่บังคับ)</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setUserInvFile(e.target.files?.[0] || null)}
+              />
+              {userInvFile && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#15803d', marginTop: 4 }}>
+                  <span>แนบแล้ว: {userInvFile.name}</span>
+                  <button type="button" className="link-btn" style={{ color: '#dc2626' }} onClick={() => setUserInvFile(null)}>
+                    ลบ
+                  </button>
+                </div>
+              )}
+            </label>
+            <label className="field" style={{ marginTop: 8 }}>
+              <span>แนบ Stock in Dcode.xlsx (ไม่บังคับ)</span>
+              <input
+                type="file"
+                accept=".xlsx,.xls"
+                onChange={(e) => setUserStockFile(e.target.files?.[0] || null)}
+              />
+              {userStockFile && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#15803d', marginTop: 4 }}>
+                  <span>แนบแล้ว: {userStockFile.name}</span>
+                  <button type="button" className="link-btn" style={{ color: '#dc2626' }} onClick={() => setUserStockFile(null)}>
+                    ลบ
+                  </button>
+                </div>
+              )}
             </label>
           </section>
 
