@@ -133,18 +133,23 @@ const sampleSeq = [
   ['Material', 'Category', 'SubcCategory', 'Brand', 'PackSize', 'Variant'],
   [99998888, 'CAT_TEST', 'SUB_TEST', 'BRAND_TEST', 'PACK_TEST', 'VAR_TEST'],
 ];
-const customGinBytes = await customizeOriginalGinXlsm(ginOrig, ginCustom, manyPm, null, sampleSeq);
+const customGinBytes = await customizeOriginalGinXlsm(ginOrig, ginCustom, manyPm, null, sampleSeq, {
+  Q: '="CUSTOM_BU_FORMULA"',
+});
 const customGinZip = await JSZip.loadAsync(customGinBytes);
 assert.ok(customGinZip.file('xl/vbaProject.bin'), 'vbaProject.bin preserved');
 assert.ok(customGinZip.file('xl/styles.xml'), 'original styles.xml preserved');
 const s2Xml = await customGinZip.file('xl/worksheets/sheet2.xml').async('string');
 assert.ok(s2Xml.includes('ชื่อสินค้าใหม่'), 'col C header renamed');
 assert.ok(s2Xml.includes('$A$2:$A$181'), 'Product master lookup range expanded to row 181');
+assert.ok(s2Xml.includes('&quot;CUSTOM_BU_FORMULA&quot;'), 'Admin GIN formula override applied to Q5:Q604');
 assert.ok(s2Xml.includes('r="AB14"') && !s2Xml.includes('AB14" t="inlineStr"><is><t>A,B,'), 'hidden col B excluded from AB14 print order');
 const pmXml = await customGinZip.file('xl/worksheets/sheet4.xml').async('string');
 assert.ok(pmXml.includes('BRAND_179'), '180th Product master row written');
 const seqXml = await customGinZip.file('xl/worksheets/sheet3.xml').async('string');
 assert.ok(seqXml.includes('<v>99998888</v>') && seqXml.includes('BRAND_TEST'), 'Product Sequence HPC patched into sheet3.xml');
+const s7Xml = await customGinZip.file('xl/worksheets/sheet7.xml').async('string');
+assert.ok(s7Xml.includes('outlet!$F:$F') && !s7Xml.includes('outlet!$F$2:$F$4000'), 'sheet7 pana upgraded to full outlet column');
 
 // 8. Reordering GIN columns keeps macro sheet B:O fixed for DCODE paste and writes print order into AB14/AB15
 const ginReorder = structuredClone(DEFAULT_GIN_CONFIG);

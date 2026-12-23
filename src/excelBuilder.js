@@ -207,29 +207,6 @@ export function buildRowFormula(col, row, layout, formulaOverrides = null) {
   }
 }
 
-export function getSampleFormulas(config) {
-  const L = computeLayout(config);
-  const r = L.dataStartRow;
-  const rowFormulas = L.cols.map((c) => ({
-    cell: `${c.colLetter}${r}`,
-    label: c.label,
-    formula: buildRowFormula(c, r, L, config.formulaOverrides) || '(กรอกมือ)',
-  }));
-
-  const amtTotal = L.byId.amount ? `SUM($${L.byId.amount.colLetter}$${L.dataStartRow}:$${L.byId.amount.colLetter}$${L.dataEndRow})` : '-';
-  return {
-    layout: L,
-    rowHelper: {
-      cell: `${L.rowHelperCol}${r}`,
-      formula: `IF($C$5="","",IFERROR(INDEX(helper!$G$2:$G$${L.sourceRows},MATCH(ROW()-${L.dataStartRow - 1},helper!$H$2:$H$${L.sourceRows},0)),""))`,
-    },
-    rowFormulas,
-    totalAmount: amtTotal,
-    printArea: L.printArea,
-    printTitles: L.printTitles,
-  };
-}
-
 export function buildVbaMacro(config) {
   const L = computeLayout(config);
   const orientation = config.orientation === 'portrait' ? 'xlPortrait' : 'xlLandscape';

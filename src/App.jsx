@@ -1,17 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
-import PanaCustomizer from './PanaCustomizer.jsx';
-import GinCustomizer from './GinCustomizer.jsx';
-import StockCustomizer from './StockCustomizer.jsx';
-import GuidePage from './GuidePage.jsx';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { DT_SITES } from './dtSites.js';
-import AdminPanel, {
+import {
   loadAdminSettings,
   resolveAnnouncement,
   resolveExtraModules,
   resolveMaintenance,
   resolveModuleAccess,
   verifyAdminPassword,
-} from './AdminPanel.jsx';
+} from './adminStore.js';
+
+const PanaCustomizer = lazy(() => import('./PanaCustomizer.jsx'));
+const GinCustomizer = lazy(() => import('./GinCustomizer.jsx'));
+const StockCustomizer = lazy(() => import('./StockCustomizer.jsx'));
+const GuidePage = lazy(() => import('./GuidePage.jsx'));
+const AdminPanel = lazy(() => import('./AdminPanel.jsx'));
+
+const lazyFallback = (
+  <div style={{ padding: 48, textAlign: 'center', color: '#475569', fontSize: 15 }}>กำลังโหลดหน้า...</div>
+);
 
 const MODULES = [
   {
@@ -287,16 +293,50 @@ export default function App() {
     </div>
   ) : null;
 
+  const closePinModal = () => {
+    setShowPinModal(false);
+    if (window.location.hash === '#admin') {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
+  const pinModal = showPinModal ? (
+    <div className="modal-backdrop" onClick={closePinModal}>
+      <form className="modal-box" onClick={(e) => e.stopPropagation()} onSubmit={handleUnlockAdmin}>
+        <h3>เข้าสู่ระบบหลังบ้าน</h3>
+        <p>กรอกรหัสผ่านผู้ดูแลระบบ</p>
+        <input
+          type="password"
+          autoFocus
+          placeholder="กรอกรหัสผ่าน"
+          value={pinInput}
+          onChange={(e) => setPinInput(e.target.value)}
+        />
+        {pinError && <div className="pin-error">{pinError}</div>}
+        <div className="modal-actions">
+          <button type="button" className="btn btn-secondary" onClick={closePinModal}>
+            ยกเลิก
+          </button>
+          <button type="submit" className="btn btn-primary">
+            เข้าสู่หลังบ้าน
+          </button>
+        </div>
+      </form>
+    </div>
+  ) : null;
+
   if (active === 'admin') {
     return (
-      <AdminPanel
-        settings={adminSettings}
-        remoteStatus={remoteStatus}
-        onSave={setAdminSettings}
-        onPublishedRemote={setRemoteStatus}
-        onPreviewSite={enterAdminPreview}
-        onBack={leaveAdmin}
-      />
+      <Suspense fallback={lazyFallback}>
+        <AdminPanel
+          settings={adminSettings}
+          remoteStatus={remoteStatus}
+          onSave={setAdminSettings}
+          onPublishedRemote={setRemoteStatus}
+          onPreviewSite={enterAdminPreview}
+          onBack={leaveAdmin}
+        />
+      </Suspense>
     );
   }
 
@@ -336,47 +376,7 @@ export default function App() {
           )}
         </div>
 
-        {showPinModal && (
-          <div
-            className="modal-backdrop"
-            onClick={() => {
-              setShowPinModal(false);
-              if (window.location.hash === '#admin') {
-                window.history.replaceState(null, '', window.location.pathname + window.location.search);
-              }
-            }}
-          >
-            <form className="modal-box" onClick={(e) => e.stopPropagation()} onSubmit={handleUnlockAdmin}>
-              <h3>เข้าสู่ระบบหลังบ้าน</h3>
-              <p>กรอกรหัสผ่านผู้ดูแลระบบ</p>
-              <input
-                type="password"
-                autoFocus
-                placeholder="กรอกรหัสผ่าน"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-              />
-              {pinError && <div className="pin-error">{pinError}</div>}
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setShowPinModal(false);
-                    if (window.location.hash === '#admin') {
-                      window.history.replaceState(null, '', window.location.pathname + window.location.search);
-                    }
-                  }}
-                >
-                  ยกเลิก
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  เข้าสู่หลังบ้าน
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+        {pinModal}
       </div>
     );
   }
@@ -395,12 +395,14 @@ export default function App() {
     const acc = getAccess('pana');
     if (!acc.allowEdit) return renderLocked('01 ออกแบบฟอร์มส่งเงิน Excel (ใบปะหน้า)', acc.note);
     return (
-      <PanaCustomizer
-        adminSettings={mergedAdminSettings}
-        allowDownload={acc.allowDownload}
-        downloadNote={acc.note}
-        onBack={() => navigate('home')}
-      />
+      <Suspense fallback={lazyFallback}>
+        <PanaCustomizer
+          adminSettings={mergedAdminSettings}
+          allowDownload={acc.allowDownload}
+          downloadNote={acc.note}
+          onBack={() => navigate('home')}
+        />
+      </Suspense>
     );
   }
 
@@ -408,12 +410,14 @@ export default function App() {
     const acc = getAccess('gin');
     if (!acc.allowEdit) return renderLocked('02 ใบเรียง GIN', acc.note);
     return (
-      <GinCustomizer
-        adminSettings={mergedAdminSettings}
-        allowDownload={acc.allowDownload}
-        downloadNote={acc.note}
-        onBack={() => navigate('home')}
-      />
+      <Suspense fallback={lazyFallback}>
+        <GinCustomizer
+          adminSettings={mergedAdminSettings}
+          allowDownload={acc.allowDownload}
+          downloadNote={acc.note}
+          onBack={() => navigate('home')}
+        />
+      </Suspense>
     );
   }
 
@@ -421,22 +425,26 @@ export default function App() {
     const acc = getAccess('stock');
     if (!acc.allowEdit) return renderLocked('03 Macro Stock', acc.note);
     return (
-      <StockCustomizer
-        adminSettings={adminSettings}
-        allowDownload={acc.allowDownload}
-        downloadNote={acc.note}
-        onBack={() => navigate('home')}
-      />
+      <Suspense fallback={lazyFallback}>
+        <StockCustomizer
+          adminSettings={adminSettings}
+          allowDownload={acc.allowDownload}
+          downloadNote={acc.note}
+          onBack={() => navigate('home')}
+        />
+      </Suspense>
     );
   }
 
   if (active === 'guide') {
     return (
-      <GuidePage
-        sectionId={route.sub}
-        onSelectSection={(id) => navigate(id ? `guide/${id}` : 'guide')}
-        onBack={() => navigate('home')}
-      />
+      <Suspense fallback={lazyFallback}>
+        <GuidePage
+          sectionId={route.sub}
+          onSelectSection={(id) => navigate(id ? `guide/${id}` : 'guide')}
+          onBack={() => navigate('home')}
+        />
+      </Suspense>
     );
   }
 
@@ -761,47 +769,7 @@ export default function App() {
         </div>
       )}
 
-      {showPinModal && (
-        <div
-          className="modal-backdrop"
-          onClick={() => {
-            setShowPinModal(false);
-            if (window.location.hash === '#admin') {
-              window.history.replaceState(null, '', window.location.pathname + window.location.search);
-            }
-          }}
-        >
-          <form className="modal-box" onClick={(e) => e.stopPropagation()} onSubmit={handleUnlockAdmin}>
-            <h3>เข้าสู่ระบบหลังบ้าน</h3>
-            <p>กรอกรหัสผ่านผู้ดูแลระบบ</p>
-            <input
-              type="password"
-              autoFocus
-              placeholder="กรอกรหัสผ่าน"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-            />
-            {pinError && <div className="pin-error">{pinError}</div>}
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => {
-                  setShowPinModal(false);
-                  if (window.location.hash === '#admin') {
-                    window.history.replaceState(null, '', window.location.pathname + window.location.search);
-                  }
-                }}
-              >
-                ยกเลิก
-              </button>
-              <button type="submit" className="btn btn-primary">
-                เข้าสู่หลังบ้าน
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {pinModal}
     </div>
   );
 }
