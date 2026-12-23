@@ -130,10 +130,32 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
           </span>
         </div>
         <div className="topbar-actions">
+          <label className="btn btn-secondary">
+            {userInvFile ? `Inventory Summary ✓` : 'แนบ Inventory Summary Listing'}
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={(e) => setUserInvFile(e.target.files?.[0] || null)}
+              hidden
+            />
+          </label>
+          <label className="btn btn-secondary">
+            {userStockFile ? `Stock in Dcode ✓` : 'แนบ Stock in Dcode'}
+            <input
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={(e) => setUserStockFile(e.target.files?.[0] || null)}
+              hidden
+            />
+          </label>
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={() => setConfig(structuredClone(DEFAULT_STOCK_CONFIG))}
+            onClick={() => {
+              setConfig(structuredClone(DEFAULT_STOCK_CONFIG));
+              setUserInvFile(null);
+              setUserStockFile(null);
+            }}
           >
             รีเซ็ตค่าเริ่มต้น
           </button>
@@ -168,39 +190,7 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
                 checked={config.includeSampleDaily}
                 onChange={(e) => setConfig((p) => ({ ...p, includeSampleDaily: e.target.checked }))}
               />
-              <span>แนบไฟล์ตัวอย่างรายวัน (ถ้าไม่ได้อัปโหลดเอง)</span>
-            </label>
-            <label className="field" style={{ marginTop: 10 }}>
-              <span>แนบ Inventory Summary Listing.xlsx</span>
-              <input
-                type="file"
-                accept=".xlsx,.xls"
-                onChange={(e) => setUserInvFile(e.target.files?.[0] || null)}
-              />
-              {userInvFile && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#15803d', marginTop: 4 }}>
-                  <span>แนบแล้ว: {userInvFile.name}</span>
-                  <button type="button" className="link-btn" style={{ color: '#dc2626' }} onClick={() => setUserInvFile(null)}>
-                    ลบ
-                  </button>
-                </div>
-              )}
-            </label>
-            <label className="field" style={{ marginTop: 8 }}>
-              <span>แนบ Stock in Dcode.xlsx</span>
-              <input
-                type="file"
-                accept=".xlsx,.xls"
-                onChange={(e) => setUserStockFile(e.target.files?.[0] || null)}
-              />
-              {userStockFile && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#15803d', marginTop: 4 }}>
-                  <span>แนบแล้ว: {userStockFile.name}</span>
-                  <button type="button" className="link-btn" style={{ color: '#dc2626' }} onClick={() => setUserStockFile(null)}>
-                    ลบ
-                  </button>
-                </div>
-              )}
+              <span>แนบไฟล์ตัวอย่างรายวัน (Inventory Summary + Stock in Dcode)</span>
             </label>
           </section>
 

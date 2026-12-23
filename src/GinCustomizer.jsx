@@ -127,10 +127,22 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
           </span>
         </div>
         <div className="topbar-actions">
+          <label className="btn btn-secondary">
+            {stockInqFile ? `Stock Inquiry ll: ${stockInqFile.name} ✓` : 'แนบ Stock Inquiry ll (.xlsx)'}
+            <input
+              type="file"
+              accept=".xlsx,.xlsb,.xlsm,.xls,.csv"
+              onChange={(e) => setStockInqFile(e.target.files?.[0] || null)}
+              hidden
+            />
+          </label>
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={() => setConfig(structuredClone(DEFAULT_GIN_CONFIG))}
+            onClick={() => {
+              setConfig(structuredClone(DEFAULT_GIN_CONFIG));
+              setStockInqFile(null);
+            }}
           >
             รีเซ็ตค่าเริ่มต้น
           </button>
@@ -158,7 +170,7 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
       <div className="workspace">
         <aside className="sidebar">
           <section className="card">
-            <h2>1. ตั้งค่าหน้ากระดาษ & แนบไฟล์</h2>
+            <h2>1. ตั้งค่าหน้ากระดาษ</h2>
             <label className="field">
               <span>แนวกระดาษตอนพิมพ์ (A4)</span>
               <div className="segmented">
@@ -177,22 +189,6 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
                   แนวตั้ง (Portrait)
                 </button>
               </div>
-            </label>
-            <label className="field" style={{ marginTop: 10 }}>
-              <span>แนบไฟล์ Stock Inquiry ll</span>
-              <input
-                type="file"
-                accept=".xlsx,.xlsb,.xlsm,.xls,.csv"
-                onChange={(e) => setStockInqFile(e.target.files?.[0] || null)}
-              />
-              {stockInqFile && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: '#15803d', marginTop: 4 }}>
-                  <span>แนบแล้ว: {stockInqFile.name}</span>
-                  <button type="button" className="link-btn" style={{ color: '#dc2626' }} onClick={() => setStockInqFile(null)}>
-                    ลบ
-                  </button>
-                </div>
-              )}
             </label>
           </section>
 
