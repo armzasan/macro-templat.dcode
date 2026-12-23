@@ -158,7 +158,6 @@ export default function PanaCustomizer({ onBack, adminSettings, allowDownload = 
             </button>
           )}
           <h1>ออกแบบฟอร์มส่งเงิน Excel (ใบปะหน้า)</h1>
-          <span className="badge">สูตร Excel ปรับตาม Layout อัตโนมัติ</span>
         </div>
         <div className="topbar-actions">
           <label className="btn btn-secondary">
@@ -169,14 +168,6 @@ export default function PanaCustomizer({ onBack, adminSettings, allowDownload = 
           </label>
           <button type="button" className="btn btn-ghost" onClick={resetDefault}>
             รีเซ็ตค่าเริ่มต้น
-          </button>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => handleExport('xlsx')}
-            disabled={exporting || !allowDownload}
-          >
-            ส่งออก .xlsx
           </button>
           <button
             type="button"

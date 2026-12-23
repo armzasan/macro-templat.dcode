@@ -123,11 +123,6 @@ export default function StockCustomizer({ onBack, adminSettings, allowDownload =
             </button>
           )}
           <h1>03 Macro Stock</h1>
-          <span className="badge">
-            {customSeq
-              ? `Product Sequence HPC: อัปเดตจากหลังบ้าน (${customSeq.name})`
-              : 'ชุดไฟล์ครบตามโฟลเดอร์ + ปรับคอลัมน์ผลลัพธ์ 19 คอลัมน์'}
-          </span>
         </div>
         <div className="topbar-actions">
           <label className="btn btn-secondary">

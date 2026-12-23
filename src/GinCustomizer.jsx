@@ -120,11 +120,6 @@ export default function GinCustomizer({ onBack, adminSettings, allowDownload = t
             </button>
           )}
           <h1>02 ใบเรียง GIN (Picklist)</h1>
-          <span className="badge">
-            {customPmCount > 0
-              ? `ต้นฉบับ 100% + Product master ${customPmCount} รายการ`
-              : 'ต้นฉบับ 100% (สี / ฟอนต์ / ปุ่ม / Macro ครบ)'}
-          </span>
         </div>
         <div className="topbar-actions">
           <label className="btn btn-secondary">
